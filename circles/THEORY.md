@@ -20,7 +20,8 @@ population grows to 768 people in 64 groups: 0.94 to 0.96 on 4 utterances at eve
 
 **Update (round 3).** Using a LoRA adapter as the person embedding, with one identical network
 for everyone, does better still: 0.66 on 1 utterance and 0.98 on 4 at 48 people, and 0.64 and
-0.97 at 768. See "Round 3" below; the settings are in `tuned_adapter.json`.
+0.97 at 768. See "Round 3" below; the settings are in `tuned_adapter.json`. Sharing part of the
+adapter inside each circle ("Round 4") neither helps nor hurts.
 
 ![What each lever does](figures/levers.png)
 
@@ -352,6 +353,79 @@ network, `anchor` 20, clustering threshold 0.8).
 | Adapter stays >= 0.05 above the tuned setup on 1 utterance and >= 0.08 on d', and loses <= 0.03 on 4 utterances from 48 to 768 | +0.07 to +0.09 and +0.10 to +0.16; loses 0.01 | Held |
 | Nearest neighbour in the same group for >= 95% of people; clustering recovers groups to 192, uncertain beyond | 100% at every size; exact recovery at every size | Held, and better than expected at 384 and 768 |
 
+## Round 4: do circles help tell people apart? A three-level adapter
+
+Oguz's follow-up: if one network for everyone works best, do circles matter at all? His
+hypothesis was that circles let us differentiate people better, and he proposed splitting the
+adapter: one part personal, one part shared by the circle, and the rest of the network shared
+by the population. Predictions P5 and P6 in `PREDICTIONS.md` were written before the runs.
+
+**The setup.** `circle_rank = c` makes the last c rank components of everyone's adapter circle
+property: at every averaging step they are replaced by the mean over the person's circle. The
+other components stay personal, and the network (with the shared half of the adapter) is
+population-wide. The embedding is still the whole adapter, so matching, the spring and circle
+formation work as before. "p + c" means p personal and c circle components. Everything else is
+`tuned_adapter.json`. 48 people, 6 seeds per setting.
+
+| Adapter (personal + circle) | 1 utterance | 4 utterances | d' | Model loss | AI speech matches its person |
+| --- | --- | --- | --- | --- | --- |
+| 2 + 0 | 0.644 | 0.970 | 1.01 | 1.88 | 0.47 |
+| 2 + 2 (the proposal at the size of the best setup) | 0.647 | 0.973 | 1.04 | 1.84 | 0.50 |
+| 4 + 0 (best setup so far) | 0.663 | 0.977 | 1.07 | 1.83 | 0.59 |
+| 4 + 2 | 0.652 | 0.979 | 1.05 | 1.82 | 0.59 |
+| 4 + 4 | 0.654 | 0.978 | 1.07 | 1.81 | 0.58 |
+| 8 + 0 | 0.651 | 0.977 | 1.05 | 1.82 | 0.66 |
+
+Differences between settings, paired by seed (mean and standard error over 6 seeds):
+
+| Comparison | d' | 1 utterance |
+| --- | --- | --- |
+| 4 + 4 against 4 + 0: add a circle part | +0.006 +- 0.010 | -0.009 +- 0.003 |
+| 2 + 2 against 4 + 0: turn half of the personal part into a circle part | -0.025 +- 0.013 | -0.016 +- 0.005 |
+| 2 + 2 against 2 + 0: add a circle part to a small personal part | +0.027 +- 0.010 | +0.003 +- 0.003 |
+| 4 + 4 against 8 + 0: same size, half of it shared | +0.026 +- 0.010 | +0.003 +- 0.007 |
+| 4 + 4 against 4 + 0 with 150 utterances kept per person | -0.002 +- 0.013 | -0.008 +- 0.003 |
+
+- **In this simulation, circles do not help tell people apart.** Adding a circle part to the
+  best setup changes nothing that can be measured (d' +0.006 +- 0.010). Turning half of the
+  personal part into a circle part, the literal proposal, costs about 1.6 points on 1 utterance.
+- **The reason is where the errors are.** The person's *group* is already found from a single
+  utterance more than 99.7% of the time in every run. Every remaining error is a confusion with
+  someone in the same circle, and inside a circle the shared part is identical for both people,
+  so it cancels. Only the personal part can separate them.
+- **A circle part is a cheaper way to add capacity than more personal rank.** 4 + 4 beats 8 + 0
+  in d' by 0.026 +- 0.010, and 2 + 2 beats 2 + 0 by 0.027 +- 0.010. The shared components are
+  estimated from 12 people's speech, so they add no noise. They also fit the speech slightly
+  better (loss 1.81 against 1.83). They do not make agents sound more like their person; more
+  personal rank does (0.66 at 8 + 0).
+- **The three-level model is stable.** In all 48 runs the circles settled on exactly the 4
+  hidden groups, even though sharing part of the embedding changes the distances that circles
+  are formed from.
+- **The first two seeds were misleading.** They showed +0.03 in d' for 4 + 4, inside my
+  predicted range. Four more seeds moved it to +0.006. Differences of this size need six seeds.
+
+| Prediction (P5, P6) | Outcome | Verdict |
+| --- | --- | --- |
+| 2 + 2 ties 4 + 0, within 0.04 in d' | -0.025 +- 0.013 | Held, and slightly worse on 1 utterance |
+| 2 + 2 beats 2 + 0 by 0.03 or more in d' | +0.027 +- 0.010 | Just short; no gain in accuracy |
+| 4 + 4 beats 4 + 0 by 0.02 to 0.06 in d' | +0.006 +- 0.010 | Wrong: no gain |
+| 4 + 4 beats 8 + 0 | +0.026 +- 0.010 in d', tie on accuracy | Held |
+| 4 + 2 lies between 4 + 0 and 4 + 4 | 1.05, below both, within noise | Not supported |
+| Circles match the 4 groups in every run and stay stable | 4 circles, purity 1.00, in all 48 runs | Held |
+| With 6 seeds the gain of 4 + 4 stays between 0 and +0.05 | +0.006 | Held |
+| With 150 utterances kept, 4 + 4 beats 4 + 0 by 0.05 or more | -0.002 +- 0.013 | Wrong |
+
+The 150-utterance test turned out to be a weak test of scarce data. The embedding keeps
+learning from the stream of new speech, so keeping only the last 150 utterances cost just 0.07
+in d' (1.00 against 1.07). It does not show what happens to a person who has said very little.
+
+**So do circles matter?** Not for identification, in a world like this one where the group is
+obvious from one utterance and everyone has plenty of speech. What they still do here: they are
+the readout of who is similar, which is what matching runs on, and they come out equal to the
+hidden groups at every population size. Where they could earn their place, untested: a
+newcomer with a handful of utterances could start from their circle's part of the adapter
+instead of from zero; and groups that differ too much for one network to serve.
+
 ## What this does not show
 
 - Everything is simulated. The "people" are bigram styles, and conversation length is a clean
@@ -362,10 +436,10 @@ network, `anchor` 20, clustering threshold 0.8).
 - The ceiling is not reached: the tuned multipliers use about half of the identity information
   in each utterance ((0.91 / 1.26)^2) and the adapter about two thirds ((1.04 / 1.26)^2). Against
   what 600 stored utterances allow (d' 1.15), the adapter is at about 80%.
-- Circles did not improve identification here. Their value would have to come from something
-  this test does not measure, such as privacy, communication cost, or better models for
-  dissimilar groups. With one shared network they are a readout of who is similar, not a
-  mechanism.
+- Circles did not improve identification here, either as the unit of weight averaging or as a
+  shared part of the adapter (round 4). Their value would have to come from something this
+  test does not measure, such as newcomers with little speech, privacy, communication cost, or
+  better models for dissimilar groups.
 - The best adapter rank depends on how people differ. Here each person is a full-rank change to
   a 32 x 32 table and 600 utterances are stored, and rank 4 to 8 is best. Real people and a
   large pretrained model will have a different optimum, to be found the same way: raise the
@@ -381,5 +455,6 @@ network, `anchor` 20, clustering threshold 0.8).
     python run.py --adapter                                                        # adapter embedding, one shared network
     python sweep.py lora lora_follow                                               # round 3, about 20 minutes
     python data_ceiling.py                                                         # what the stored speech allows
+    python sweep.py hier --seeds 0 1 2 3 4 5                                       # round 4, about 20 minutes
     python scale.py --configs tuned_pop lora4_pop                                  # about 80 minutes
     python h1_check.py && python figures.py
