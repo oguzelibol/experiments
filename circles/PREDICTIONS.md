@@ -138,3 +138,16 @@ utterances.
   part of the embedding pulls members together.
 - So my expectation is that circles help differentiation a little through less noise, not a
   lot: within a circle the personal part still does all the work.
+
+## P6. Is the circle part's gain real, and is it larger when speech is scarce? (written after P5's first 10 runs)
+
+First result of P5 (2 seeds): 4 + 4 and 4 + 2 give d' 1.06 against 1.03 for 4 + 0, with no gain
+in accuracy on 1 utterance. A 0.03 difference cannot be told from noise with 2 seeds, so every
+setting is rerun with 4 more seeds (6 in total), and 4 + 0 is added to the same sweep.
+
+- **With 6 seeds** the d' gain of 4 + 4 over 4 + 0 stays between 0 and +0.05, and accuracy on 1
+  utterance stays within 0.01. That is: sharing part of the adapter inside a circle does not
+  hurt, and helps differentiation only marginally when each person has 600 utterances.
+- **With only 150 utterances stored per person**, the circle part should matter more, because it
+  is estimated from the whole circle's speech while the personal part has a quarter of the
+  data: 4 + 4 beats 4 + 0 by 0.05 or more in d'.
