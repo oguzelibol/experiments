@@ -459,18 +459,18 @@ factor, 0.85, fitted only on the earlier 48-person reference.
 | 6 | 0.75 | 0.91 | 0.98 | 1.00 | 1.00 |
 | 12 | 0.65 | 0.86 | 0.98 | 1.00 | 1.00 |
 | 24 | 0.55 | 0.80 | 0.96 | 0.998 | 1.00 |
-| 48 | 0.45 | 0.72 | 0.94 | 0.997 | 1.00 |
+| 48 | 0.44 | 0.72 | 0.94 | 0.997 | 1.00 |
 
 - **H7a held: circle size decides accuracy, population size and the number of circles do not.**
   At a fixed circle size, accuracy on 1 utterance moves by at most 0.024 from 96 to 768 people.
   At a fixed population, going from many circles of 6 to a few circles of 48 takes it from 0.75
-  to 0.45. On 4 utterances the spread across populations is at most 0.010 for circles up to 24;
+  to 0.44. On 4 utterances the spread across populations is at most 0.010 for circles up to 24;
   for circles of 48 it drifts down from 0.955 at 96 people to 0.924 at 768, which is more than I
   predicted. No run lost to an outsider on 4 utterances, so that drift is inside the circle.
 - **H7b held: the cost of a bigger circle is predictable.** Each doubling of the circle costs
   about 10 points on 1 utterance. Across the 14 cells the prediction is off by 0.012 on average
   on 1 utterance (at most 0.032) and by 0.008 on 4 utterances (at most 0.021, in the largest
-  cell). The model does slightly better than predicted in large circles.
+  cell, just outside the 0.02 I allowed). The model does slightly better than predicted in large circles.
 - **H7c held in part: 8 utterances are enough for 99% in every cell** (the lowest cell is 0.993),
   including circles of 48 among 768 people. 4 utterances reach 95% in circles up to 24 but not
   in circles of 48 (0.92 to 0.955), where I had predicted 0.95. 2 utterances reach 90% only in
@@ -502,8 +502,7 @@ keep listening. Measured for 96 people, with predictions written first (P8):
 | 48 | 3.1, 0.982 | 3.8, 0.997 | 3.8, 0.999 | 0.955 | 0.998 |
 
 - **Waiting only when it is needed more than halves the speech required.** 99% takes 2.4 to
-  3.8 utterances on average, against 8 with a fixed number. Most people are named after one or
-  two utterances and a few need more.
+  3.8 utterances on average, against 8 with a fixed number.
 - **One margin works for every circle size.** A margin of 6 gives 99.1% to 99.7% in circles of 6
   to 48; the bigger circle is paid for in utterances (2.4 against 3.8), not in accuracy.
 - **P8 held.** Average utterances were within 0.2 of every prediction. Accuracy came in slightly
