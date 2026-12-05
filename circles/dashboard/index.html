@@ -59,7 +59,7 @@
 <div class="cx">
   <header id="top">
     <h1>Circles experiments</h1>
-    <p class="cx-lede">With the tuned settings the right person is found from 4 short utterances <b data-draw="t-id4" data-source="runs" data-field="id4_post" data-where="run=tuned" class="dash-skeleton">—</b> of the time among <b data-draw="t-people" data-source="runs" data-field="cfg_n_people" data-where="run=tuned" class="dash-skeleton">—</b> people, against <b data-draw="t-id4-full" data-source="runs" data-field="id4_post" data-where="run=full" class="dash-skeleton">—</b> with the default settings and <b data-draw="t-oracle" data-source="runs" data-field="oracle4" data-where="run=tuned" class="dash-skeleton">—</b> at best. It formed <b data-draw="t-circles" data-source="runs" data-field="circles" data-where="run=tuned" class="dash-skeleton">—</b> circles for <b data-draw="t-groups" data-source="runs" data-field="cfg_n_groups" data-where="run=tuned" class="dash-skeleton">—</b> hidden groups. <span class="cx-muted"><span data-draw="t-done" class="dash-skeleton">—</span> of <span data-draw="t-total" class="dash-skeleton">—</span> runs finished.</span></p>
+    <p class="cx-lede">With the tuned settings the right person is found from 4 short utterances <b data-draw="t-id4" data-source="runs" data-field="id4_post" data-where="run=tuned" class="dash-skeleton">—</b> of the time among <b data-draw="t-people" data-source="runs" data-field="cfg_n_people" data-where="run=tuned" class="dash-skeleton">—</b> people, against <b data-draw="t-id4-full" data-source="runs" data-field="id4_post" data-where="run=full" class="dash-skeleton">—</b> with the default settings and <b data-draw="t-oracle" data-source="runs" data-field="oracle4" data-where="run=tuned" class="dash-skeleton">—</b> at best. It formed <b data-draw="t-circles" data-source="runs" data-field="circles" data-where="run=tuned" class="dash-skeleton">—</b> circles for <b data-draw="t-groups" data-source="runs" data-field="cfg_n_groups" data-where="run=tuned" class="dash-skeleton">—</b> hidden groups. With a LoRA adapter as the embedding and one shared network, it is <b data-draw="t-id4-adapter" data-source="runs" data-field="id4_post" data-where="run=adapter" class="dash-skeleton">—</b>. <span class="cx-muted"><span data-draw="t-done" class="dash-skeleton">—</span> of <span data-draw="t-total" class="dash-skeleton">—</span> runs finished.</span></p>
   </header>
 
   <section id="run" class="cx-card">
@@ -167,7 +167,10 @@
     <p class="cx-sub cx-expnote" data-exp="drift" hidden>How far each private network drifts between averages: weight learning rate against averaging interval, how much is mixed, and how much training happens in between.</p>
     <p class="cx-sub cx-expnote" data-exp="combo" hidden>The levers combined: a bigger embedding, a slow embedding with averaging every round, and a weak anchor with longer history.</p>
     <p class="cx-sub cx-expnote" data-exp="refine" hidden>One change at a time around the tuned settings, to check they are a local optimum and whether the spring still matters.</p>
-    <p class="cx-sub cx-expnote" data-exp="scale" hidden>Growing the population from 48 to 768 people, default against tuned settings.</p>
+    <p class="cx-sub cx-expnote" data-exp="scale" hidden>Growing the population from 48 to 768 people: defaults, tuned, tuned with one shared network (tuned_pop), and the LoRA-4 adapter with one shared network (lora4_pop).</p>
+    <p class="cx-sub cx-expnote" data-exp="lora" hidden>A LoRA adapter as the person embedding, by rank, alone or on top of the gains, averaged in circles or across everyone. “slow emb” is emb_lr=0.01, averaging every round, anchor=1 and history_cap=600.</p>
+    <p class="cx-sub cx-expnote" data-exp="lora_follow" hidden>Follow-ups on the LoRA-4 adapter: averaging interval, no averaging, embedding learning rate, and one shared network with a stronger anchor.</p>
+    <p class="cx-sub cx-expnote" data-exp="hier" hidden>Hierarchical adapters: part of each adapter's rank (circle_rank) is shared by the person's circle, the rest is personal, with full or shorter history. “adapter” is tuned_adapter.json.</p>
     <p class="cx-sub cx-expnote" data-exp="levers192" hidden>Do the two main levers still work with 192 people in 16 groups?</p>
     <p class="cx-sub cx-expnote" data-exp="data" hidden>How much history each person keeps, with a small or large embedding.</p>
     <div class="cx-bars" data-draw="sweep-bars" data-source="sweeps"></div>
@@ -234,6 +237,7 @@
   word('t-oracle', 'tuned', 'oracle4', pct);
   word('t-circles', 'tuned', 'circles', String);
   word('t-groups', 'tuned', 'cfg_n_groups', String);
+  word('t-id4-adapter', 'adapter', 'id4_post', pct);
   dash.calc('done_count', {title: 'Finished runs', description: 'Runs whose status is done.', inputs: ['runs'],
     fn: (runs) => runs.filter((r) => r.status === 'done').length});
   dash.draw('t-done', (el) => {
@@ -473,6 +477,8 @@
     ['cfg_emb_lr', 'emb_lr', 'Learning rate of the person embedding'],
     ['cfg_lr', 'lr', 'Learning rate of the network weights'],
     ['cfg_averaging', 'averaging', 'Weight averaging within and across circles'],
+    ['cfg_avg_scope', 'avg_scope', 'Average within circles, or across the whole population'],
+    ['cfg_circle_rank', 'circle_rank', 'Adapter rank components shared by each circle'],
     ['cfg_avg_every', 'avg_every', 'Rounds between averaging'],
     ['cfg_anchor', 'anchor', 'Weight of the new-minus-old embedding loss'],
     ['cfg_history_cap', 'history_cap', 'Recent utterances kept per person'],

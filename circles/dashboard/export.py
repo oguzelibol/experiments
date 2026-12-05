@@ -17,10 +17,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 
 # Inputs shown on the dashboard: the settings that most change the outcome.
-KEY_CONFIG = ["social", "averaging", "social_loss", "emb_sites", "emb_lr", "lr", "avg_every", "anchor",
+KEY_CONFIG = ["social", "averaging", "avg_scope", "circle_rank", "social_loss", "emb_sites", "emb_lr", "lr", "avg_every", "anchor",
               "history_cap", "good_seconds", "sharpness_seconds", "d_near", "d_far", "k_pull", "k_push",
               "x_matches", "local_steps", "circle_threshold", "outer_mix", "explore", "d", "rounds",
               "n_people", "n_groups", "seed"]
+# Fields added to Config after some runs were made, with the value those runs used.
+OLD_DEFAULTS = {"avg_scope": "circles", "circle_rank": 0}
 METRICS = ["id1_post", "id4_post", "id12_post", "id4_pre", "oracle1", "oracle4", "oracle12", "pred4_post",
            "dprime_post", "eff_in_post", "win_in4_post", "win_out4_post", "nll_post", "nll_true",
            "circles", "purity", "d_in", "d_out", "d_nn", "ai_person", "ai_group", "conv_sec",
@@ -37,7 +39,7 @@ def kind(r):
 
 
 def setting_text(s):
-    return " ".join(f"{k}={v}" for k, v in s.items()) or "defaults"
+    return " ".join(f"{k}={v}" for k, v in s.items() if k != "log_every") or "defaults"
 
 
 def main(root=ROOT, out_dir=os.path.join(HERE, "data")):
@@ -51,7 +53,7 @@ def main(root=ROOT, out_dir=os.path.join(HERE, "data")):
         row = {"run": r["name"], "kind": kind(r), "note": r.get("note", ""), "status": r["status"],
                "started": r.get("started"), "elapsed_min": round(r.get("seconds", 0) / 60, 1),
                "round": last.get("round", 0), "rounds": cfg["rounds"], "changed": setting_text(over)}
-        row.update({f"cfg_{k}": cfg[k] for k in KEY_CONFIG})
+        row.update({f"cfg_{k}": cfg.get(k, OLD_DEFAULTS.get(k)) for k in KEY_CONFIG})
         row.update({m: last.get(m) for m in METRICS})
         run_rows.append(row)
         for m in logs:
@@ -69,6 +71,10 @@ def main(root=ROOT, out_dir=os.path.join(HERE, "data")):
     # Sweeps: mean over seeds of each setting of each experiment.
     groups = defaultdict(list)
     tuned = json.load(open(os.path.join(root, "tuned.json")))
+    adapter = json.load(open(os.path.join(root, "tuned_adapter.json")))
+    slow = {"emb_lr": 0.01, "avg_every": 1, "anchor": 1.0, "history_cap": 600}   # sweep.py's T + A
+    BASES = {"refine": ("tuned", tuned), "hier": ("adapter", adapter),
+             "lora": ("slow emb", slow), "lora_follow": ("slow emb", slow)}
     for p in sorted(glob.glob(os.path.join(root, "results", "*.jsonl"))):
         for line in open(p):
             r = json.loads(line)
@@ -76,9 +82,10 @@ def main(root=ROOT, out_dir=os.path.join(HERE, "data")):
                 continue
             if r["exp"] == "scale":
                 s = f"{r['config']}, {r['n']} people"
-            elif r["exp"] == "refine":  # one change around the tuned setting: show only the change
-                diff = {k: v for k, v in r["set"].items() if tuned.get(k) != v}
-                s = "tuned" + (", " + setting_text(diff) if diff else "")
+            elif r["exp"] in BASES:  # changes around a named base setting: show only the change
+                label, base = BASES[r["exp"]]
+                diff = {k: v for k, v in r["set"].items() if base.get(k) != v}
+                s = label + (", " + setting_text(diff) if diff else "")
             else:
                 s = setting_text(r.get("set", {}))
             groups[(r["exp"], s)].append(r)
