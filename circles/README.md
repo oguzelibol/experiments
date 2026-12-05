@@ -20,7 +20,9 @@ averages with the leaders of other circles.
 | `model.py` | A small GRU language model whose layers (and optionally gates) are multiplied by the person's embedding. Everyone's copy is stored stacked so the whole population trains in one pass. |
 | `network.py` | The loop: matching, conversations, the push/pull loss, local training, circle formation, hierarchical weight averaging. All hyperparameters live in `Config`. |
 | `evaluate.py` | The identification test and the quantities the theory is built on. |
-| `run.py` | One run. `python run.py --set good_seconds=20 k_push=2` |
+| `run.py` | One run. `python run.py --set good_seconds=20 k_push=2`. With `--name`, writes `runs/<name>.json` after every evaluation, with training signals and embedding snapshots, so a run can be watched while it trains. |
+| `runs/` | The runs shown on the experiment dashboard: defaults, tuned, a second tuned seed and ablations, 300 rounds, evaluated every 10. |
+| `dashboard/` | `export.py` turns `runs/*.json` and `results/*.jsonl` into the tables the experiment dashboard reads; `index.html` is the dashboard page. |
 | `sweep.py`, `scale.py` | The experiments: one hyperparameter at a time, combinations, and growing the population. |
 | `HYPOTHESES.md`, `PREDICTIONS.md` | What was predicted, written before the runs. |
 | `THEORY.md` | **Start here for results**: the theory of what makes a person identifiable from their embedding, the evidence, and the tuned settings (`tuned.json`). |
@@ -60,6 +62,19 @@ updates small. The push/pull settings decide whether circles form but barely aff
 The first version of this prototype (one network object per person, results in the history of
 this folder) was replaced by a vectorised simulator that produces the same qualitative behaviour
 and runs populations of several hundred people.
+
+## Dashboard
+
+The experiment dashboard shows any run against any other: progress, the key outputs (found from 1
+and 4 utterances, circles against hidden groups, purity, AI speech matching the person and group),
+every metric over training rounds for all runs, the embedding map with circles and leaders at any
+round, conversation lengths against `good_seconds`, the full configuration, a table of all runs,
+and every sweep in `results/` as a bar chart and table.
+
+    python run.py --tuned --name my_run --note "what changed" --set k_push=2 log_every=10
+    python dashboard/export.py      # -> dashboard/data/*.json
+
+Then upload the files in `dashboard/data/` to the dashboard (or ask Claude to).
 
 ## Next
 

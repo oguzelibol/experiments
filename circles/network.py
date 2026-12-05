@@ -165,6 +165,11 @@ class CirclesNetwork:
         self.pending = torch.zeros(N)
         self.labels = np.zeros(N, dtype=np.int64)  # circle of each person
         self.recent = []                           # (seconds, same hidden group?) of recent chats
+        self._reset_window()
+
+    def _reset_window(self):
+        """Training signals gathered between two evaluations, for the run log."""
+        self._win = {"social": [], "lm": [], "anchor": [], "seconds": []}
 
     def add_history(self, owners, toks):
         toks = torch.as_tensor(toks)
@@ -210,6 +215,7 @@ class CirclesNetwork:
         d = torch.sqrt(((Ei - Ej) ** 2).mean(1) + 1e-12)
         loss = social_loss(d, torch.as_tensor(seconds, dtype=torch.float32),
                            torch.as_tensor(turns, dtype=torch.float32), self.cfg).sum()
+        self._win["social"].append(loss.item() / len(pairs))
         gi, gj = torch.autograd.grad(loss, [Ei, Ej])
         n = Ei[0].numel()
         return (Ei - self.cfg.social_lr * n * gi).detach(), (Ej - self.cfg.social_lr * n * gj).detach()
@@ -231,6 +237,8 @@ class CirclesNetwork:
             names = list(Pa) + ["E"]
             grads = torch.autograd.grad(loss, list(Pa.values()) + [Ea])
             self.opt.step(dict(zip(names, grads)), idx)
+        self._win["lm"].append(lm.mean().item())
+        self._win["anchor"].append(anchor.mean().item())
         self.tsum[idx] = 0
         self.pending[idx] = 0
 
@@ -239,9 +247,44 @@ class CirclesNetwork:
         self.labels = form_circles(self.E, self.cfg.circle_threshold)
         average_params(self.P, self.E, self.labels, self.cfg)
 
+    # ---- run log -----------------------------------------------------------
+    def train_stats(self):
+        """Training signals averaged over the rounds since the last evaluation."""
+        w, cfg = self._win, self.cfg
+        mean = lambda v: float(np.mean(v)) if v else None
+        sec = np.array(w["seconds"])
+        hist = np.histogram(sec, bins=np.arange(0, 125, 5))[0] if len(sec) else np.zeros(24)
+        return {"loss_social": mean(w["social"]), "loss_lm": mean(w["lm"]), "loss_anchor": mean(w["anchor"]),
+                "frac_good": float((sec > cfg.good_seconds).mean()) if len(sec) else None,
+                "sec_hist": hist.astype(int).tolist()}
+
+    @torch.no_grad()
+    def snapshot(self, prev=None):
+        """2-D PCA of the embeddings, with circles (as the evaluator forms them) and their leaders."""
+        E = self.E.reshape(self.E.shape[0], -1).numpy()
+        X = E - E.mean(0)
+        xy = X @ np.linalg.svd(X, full_matrices=False)[2][:2].T
+        if prev is not None:  # keep axis signs stable between snapshots
+            for k in range(2):
+                if np.dot(xy[:, k], np.array(prev)[:, k]) < 0:
+                    xy[:, k] *= -1
+        labels = form_circles(self.E, self.cfg.circle_threshold)
+        sizes = np.bincount(labels)
+        order = np.argsort(-sizes, kind="stable")          # circle 0 is the largest
+        rank = np.empty_like(order)
+        rank[order] = np.arange(len(order))
+        leaders = []
+        for c in range(len(sizes)):
+            members = np.flatnonzero(labels == c)
+            cent = E[members].mean(0)
+            leaders.append(int(members[np.linalg.norm(E[members] - cent, axis=1).argmin()]))
+        return {"xy": np.round(xy, 4).tolist(), "circle": rank[labels].tolist(), "leaders": leaders}
+
     # ---- main loop ---------------------------------------------------------
-    def run(self, evaluator=None, verbose=True):
-        cfg, logs = self.cfg, []
+    def run(self, evaluator=None, verbose=True, on_log=None, detail=False):
+        """detail=True adds training signals and an embedding snapshot to every log entry;
+        on_log(logs) is called after every evaluation, so a run can be watched while it trains."""
+        cfg, logs, prev = self.cfg, [], None
         for r in range(1, cfg.rounds + 1):
             pairs = self.match()
             if len(pairs):
@@ -253,6 +296,7 @@ class CirclesNetwork:
                 self.tsum[pj] += tj
                 self.pending[pi] += 1
                 self.pending[pj] += 1
+                self._win["seconds"].extend(np.asarray(conv["seconds"]).tolist())
                 same = self.pop.groups[pairs[:, 0]] == self.pop.groups[pairs[:, 1]]
                 self.recent = (self.recent + list(zip(conv["seconds"], same)))[-2000:]
                 idx = torch.where(self.pending >= cfg.x_matches)[0]
@@ -263,7 +307,14 @@ class CirclesNetwork:
             if evaluator and (r % cfg.log_every == 0 or r == cfg.rounds):
                 m = evaluator(self)
                 m["round"] = r
-                logs.append(m)
                 if verbose:
                     print(" ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in m.items()), flush=True)
+                if detail:
+                    m.update(self.train_stats())
+                    m["snapshot"] = self.snapshot(prev)
+                    prev = m["snapshot"]["xy"]
+                self._reset_window()
+                logs.append(m)
+                if on_log:
+                    on_log(logs)
         return logs
