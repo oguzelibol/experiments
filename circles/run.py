@@ -43,9 +43,9 @@ def make_config(overrides):
     return replace(Config(), **out)
 
 
-def run(overrides, verbose=False, threads=1, live_path=None, name=None, note=""):
+def run(overrides, verbose=False, threads=1, live_path=None, name=None, note="", eval_kw=None):
     """live_path: also write the run, with training signals and embedding snapshots, to this
-    JSON file after every evaluation."""
+    JSON file after every evaluation. eval_kw: Evaluator options, e.g. {"Ks": (1, 2, 4), "n_utt": 48}."""
     torch.set_num_threads(threads)
     cfg = make_config(overrides)
     pop = Population(cfg.n_people, cfg.n_groups, cfg.vocab, seed=cfg.seed)
@@ -64,7 +64,7 @@ def run(overrides, verbose=False, threads=1, live_path=None, name=None, note="")
         os.replace(live_path + ".tmp", live_path)
 
     save([])
-    logs = CirclesNetwork(pop, cfg).run(Evaluator(pop), verbose=verbose, on_log=save, detail=bool(live_path))
+    logs = CirclesNetwork(pop, cfg).run(Evaluator(pop, **(eval_kw or {})), verbose=verbose, on_log=save, detail=bool(live_path))
     save(logs, "done")
     return {"config": asdict(cfg), "overrides": overrides, "logs": logs, "seconds": time.time() - t}
 

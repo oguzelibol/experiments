@@ -151,3 +151,41 @@ setting is rerun with 4 more seeds (6 in total), and 4 + 0 is added to the same 
 - **With only 150 utterances stored per person**, the circle part should matter more, because it
   is estimated from the whole circle's speech while the personal part has a quarter of the
   data: 4 + 4 beats 4 + 0 by 0.05 or more in d'.
+
+## P7. Population size x circle size x utterances (written before the runs)
+
+Oguz, 2026-12-05: run scaling experiments over different population sizes and numbers of
+circles, and vary the number of utterances ("lower is better, but it is fine to wait for more
+data"). The grid (`grid.py`): 96, 192 and 384 people, each in hidden groups of 6, 12, 24 and 48
+(so 2 to 64 circles), plus 768 people in groups of 12 and 48. Two setups: the best one (adapter
+with 4 personal components, "4 + 0") and the three-level adapter ("4 + 4"). Each run is
+evaluated every 50 rounds on 1, 2, 4, 8 and 16 utterances, so accuracy is also measured against
+how much each person has said so far. 2 seeds, 52 runs.
+
+The numeric prediction for every cell was written to `results/grid_predictions.jsonl` before
+any run: the true styles of that exact population, with every impostor's separability shrunk
+by one factor (0.85) fitted only on the 48-person, 4-group reference. On the reference it gives
+0.65 / 0.987 on 1 / 4 utterances against a measured 0.66 / 0.977, so I expect it to run about
+0.01 high on 4 utterances.
+
+- **H7a. Circle size decides accuracy; population size and the number of circles do not.** At a
+  fixed circle size, accuracy on 1 utterance is the same within 0.03 from 96 to 768 people, and
+  within 0.015 on 4 utterances.
+- **H7b. Bigger circles are harder, by a predictable amount.** On 1 utterance: about 0.75 in
+  circles of 6, 0.65 in 12, 0.54 in 24, 0.43 in 48. On 4 utterances: 0.99, 0.98, 0.97, 0.95.
+  Every cell lands within 0.04 (1 utterance) and 0.02 (4 utterances) of its prediction.
+- **H7c. Utterances needed.** 8 utterances are enough for 99% in every cell, including circles
+  of 48 among 768 people. 4 utterances reach 95% in every cell. 2 utterances reach 90% only in
+  circles of 6.
+- **H7d. Speech needed before a person can be found.** Accuracy at 50, 100, 150 and 200 rounds
+  (about 200, 400, 600 and 800 utterances said per person): most of the final accuracy on 4
+  utterances is there by round 100 (within 0.03 of the final value), and 1 utterance keeps
+  improving to the end.
+- **H7e. The three-level adapter ties the all-personal one in every cell and at every round**
+  (within 0.02 on 1 utterance). This is the test of Oguz's hypothesis that circles help
+  differentiation: if he is right, 4 + 4 should pull ahead somewhere, most plausibly early in
+  training or in large circles, where the circle part is estimated from the most speech.
+- **H7f. Circles found = hidden groups** for 4 or more groups (purity >= 0.95, count within 10%).
+  With 2 groups of 48 I expect trouble: half of all pairs are then inside a group, the median
+  distance that the clustering threshold is scaled by drops, and groups may break up. If the
+  circles break, the 4 + 4 setup loses its circle part there.

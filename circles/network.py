@@ -179,6 +179,7 @@ class CirclesNetwork:
         self.hist = torch.full((N, cfg.history_cap, pop.T), -1, dtype=torch.long)
         self.hcount = np.zeros(N, dtype=np.int64)
         self.hptr = np.zeros(N, dtype=np.int64)
+        self.seen = np.zeros(N, dtype=np.int64)     # utterances each person has contributed so far
         toks, _ = pop.utterances(np.repeat(np.arange(N), cfg.history))
         self.add_history(np.repeat(np.arange(N), cfg.history), toks)
         self.tsum = torch.zeros_like(self.E)       # sum of social targets since last training
@@ -202,6 +203,7 @@ class CirclesNetwork:
         added = np.bincount(owners, minlength=len(self.hptr))
         self.hptr = (self.hptr + added) % self.cfg.history_cap
         self.hcount = np.minimum(self.hcount + added, self.cfg.history_cap)
+        self.seen += added
 
     # ---- 1. matching ------------------------------------------------------
     def match(self):

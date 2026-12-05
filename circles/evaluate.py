@@ -171,6 +171,7 @@ class Evaluator:
         m["ai_person"] = float((best == people[:, None]).mean())
         m["ai_group"] = float((pop.groups[best] == pop.groups[people][:, None]).mean())
 
+        m["utt_seen"] = float(net.seen.mean())      # speech contributed per person so far
         if net.recent:
             sec, same_g = zip(*net.recent)
             m["conv_sec"] = float(np.mean(sec))
