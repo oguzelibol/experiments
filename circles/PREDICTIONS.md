@@ -71,3 +71,20 @@ timing (emb_lr 0.01, averaging every round), anchor 1 and history 600 unless sta
   large embeddings is dominated by noise and the clustering threshold is not rescaled.
 - **P2g. Scale.** The best setup from above holds within 0.03 from 48 to 768 people, each size
   predicted from the one before with the same formula as in `scale.py`.
+
+## P3. Follow-ups on the adapter embedding (written after P2's runs, before these)
+
+P2e was wrong: a rank-4 adapter with the default timing kept d' at 0.92. So the adapter seems
+far less sensitive to drift than the multipliers. Follow-ups, all rank 4 with tuned timing unless
+stated (reference: d' 1.01 with circles, 1.06 population-wide):
+
+- **Averaging every 10 / 50 rounds.** d' stays >= 0.9 at 10. At 50 it falls, but stays above
+  0.7 (the multipliers fell to an accuracy of 0.30 at 50).
+- **No averaging at all.** Accuracy with the averaged reader drops below 0.85: with nothing ever
+  pulling the private networks together, some identity goes into them.
+- **400 rounds instead of 200** (population-wide): d' rises to >= 1.10. Part of the remaining
+  gap to the ceiling is that the shared network is still improving (its loss is 1.80 against a
+  true 1.58).
+- **Embedding learning rate 0.003 / 0.03**: both within 0.1 in d' of 0.01, neither better.
+- **Anchor 20** (population-wide): identification within 0.05 in d'; the stronger spring makes
+  hidden groups easier to read from distances (nearest neighbour in the same group more often).

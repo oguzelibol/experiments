@@ -149,7 +149,14 @@ class Evaluator:
         m["d_in"], m["d_out"] = float(D[iu][same].mean()), float(D[iu][~same].mean())
         m["d_nn"] = float(np.sort(D + np.eye(n) * 1e9, 1)[:, 0].mean())    # nearest-neighbour distance
         m["circles"] = int(labels.max() + 1)
-        m["purity"] = float(sum(np.bincount(pop.groups[labels == c]).max() for c in range(labels.max() + 1)) / n)
+        purity = lambda lab: float(sum(np.bincount(pop.groups[lab == c]).max() for c in range(lab.max() + 1)) / n)
+        m["purity"] = purity(labels)
+        # Readouts that do not depend on the clustering threshold used in training: is each person's
+        # nearest embedding in their own hidden group, and what would other thresholds give?
+        m["nn_group"] = float((pop.groups[(D + np.eye(n) * 1e9).argmin(1)] == pop.groups).mean())
+        for thr in (0.7, 0.8, 0.9):
+            lab = form_circles(net.E, thr)
+            m[f"circles_t{round(thr * 100)}"], m[f"purity_t{round(thr * 100)}"] = int(lab.max() + 1), purity(lab)
 
         # AI-to-AI fidelity: when people are offline their agents talk. Is an agent's own speech
         # most typical of its own person (or at least its group) among all real people?

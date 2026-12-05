@@ -58,6 +58,12 @@ EXPERIMENTS = {
             + [{**TA, "emb_sites": f"layers+gi+gh+lora{r}"} for r in (4, 8)]
             + [{**TA, "emb_sites": f"lora{r}", "avg_scope": "population"} for r in (4, 8)]
             + [{"emb_sites": "lora4"}],
+    # P3 (PREDICTIONS.md): how robust is the adapter embedding, and what limits it?
+    "lora_follow": [{**TA, "emb_sites": "lora4", "avg_every": a} for a in (10, 50)]
+                   + [{**TA, "emb_sites": "lora4", "averaging": False}]
+                   + [{**TA, "emb_sites": "lora4", "avg_scope": "population", "rounds": 400, "log_every": 400}]
+                   + [{**TA, "emb_sites": "lora4", "emb_lr": e} for e in (0.003, 0.03)]
+                   + [{**TA, "emb_sites": "lora4", "avg_scope": "population", "anchor": 20.0}],
     # H5 data
     "data": [{"history_cap": h, "emb_sites": s} for s in ("layers", "layers+gi+gh") for h in (75, 150, 600)],
 }
