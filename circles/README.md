@@ -91,6 +91,10 @@ lengthened conversations (about 42 to 45 simulated seconds).
 - Make the per-person part more expressive (for example low-rank per-layer adapters instead
   of gains only) and average only the shared part, then re-measure point 3.
 - Real text chats on a small pretrained language model.
-- Voice: a strong speech-to-speech model conditioned the same way. Speech-to-text and
-  text-to-speech are the same model with the input and output direction switched, and each
-  person's self loss is that their own embedding regenerates their own speech.
+- Voice: an end-to-end, full-duplex speech-to-speech model rather than separate speech-to-text
+  and text-to-speech. Candidate base: Kyutai Moshi (7B, open weights, LoRA fine-tuning via
+  `moshi-finetune`), or NVIDIA PersonaPlex, which is Moshi plus a voice-prompt embedding and a
+  text role prompt. These models take a two-channel conversation, one speaker per channel, so
+  one recorded exchange between two people trains both agents: A's with A on the model channel,
+  and B's with the channels swapped. The per-person part is the voice embedding plus a small
+  adapter; circles average the adapters.
