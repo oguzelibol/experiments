@@ -17,10 +17,13 @@ averages with the leaders of other circles.
 | File | What it does |
 | --- | --- |
 | `personas.py` | Simulated people. Each has a hidden speaking style (a bigram distribution) and belongs to a hidden group. Similar people keep talking longer. The learner never sees any of this. |
-| `model.py` | `CircleLM`: a small GRU language model whose layers are multiplied by the person's gains. |
+| `model.py` | A small GRU language model whose layers (and optionally gates) are multiplied by the person's embedding. Everyone's copy is stored stacked so the whole population trains in one pass. |
 | `network.py` | The loop: matching, conversations, the push/pull loss, local training, circle formation, hierarchical weight averaging. All hyperparameters live in `Config`. |
-| `evaluate.py` | Metrics (below). |
-| `run.py` | Entry point. `python run.py --variant full --set good_seconds=20 k_push=2` |
+| `evaluate.py` | The identification test and the quantities the theory is built on. |
+| `run.py` | One run. `python run.py --set good_seconds=20 k_push=2` |
+| `sweep.py`, `scale.py` | The experiments: one hyperparameter at a time, combinations, and growing the population. |
+| `HYPOTHESES.md`, `PREDICTIONS.md` | What was predicted, written before the runs. |
+| `THEORY.md` | **Start here for results**: the theory of what makes a person identifiable from their embedding, the evidence, and the tuned settings (`tuned.json`). |
 
 ## The push/pull loss
 
@@ -46,55 +49,24 @@ One step on this loss gives each person a target embedding. Local training then 
 
 over both the network and the embedding, so the embedding shift is backpropagated into the network.
 
-## Metrics
+## Results
 
-- `ident`: given a person's unseen text, is their own embedding the best fit out of all 48? (chance 2%)
-- `circles`, `purity`: how many circles formed, and whether each holds one hidden group (there are 4).
-- `d_in`, `d_out`: mean embedding distance within and across hidden groups.
-- `nll_own`: how well the model predicts a person's unseen text (`nll_true` = 1.64 is the best possible).
-- `ai_fidelity`: when a person's agent talks on its own, how often is the output most likely
-  that exact person's (chance 2%); `ai_group_fidelity` is the same at group level (chance 25%).
+See `THEORY.md`. In short: with tuned settings the right person is found from 4 short utterances
+96% of the time among 48 people (59% with the defaults, 99.7% is the best possible), and 94% of
+the time among 768 people. The three things that matter are how often weights are
+averaged, how many places in the network the embedding acts on, and keeping the embedding's
+updates small. The push/pull settings decide whether circles form but barely affect identification.
 
-## Results (48 people, 4 hidden groups, 300 rounds, one seed)
-
-| Run | ident | circles | d_in / d_out | nll_own | AI fidelity person / group |
-| --- | --- | --- | --- | --- | --- |
-| Full system, spring loss | 0.92 | 4 | 0.18 / 0.36 | 2.11 | 0.11 / 0.91 |
-| First-draft contrastive loss | 0.92 | 4 | 0.16 / 0.49 | 2.11 | 0.14 / 0.92 |
-| No push/pull at all | 0.90 | 9 | 0.34 / 0.57 | 2.11 | 0.15 / 0.87 |
-| No weight averaging | 0.27 | 1 | 0.18 / 0.28 | 1.96 | 0.77 / 1.00 |
-| Spring, `good_seconds=20` | 0.85 | 4 | 0.15 / 0.33 | 2.12 | 0.10 / 0.91 |
-| Spring, `good_seconds=70` | 0.92 | 7 | 0.23 / 0.38 | 2.12 | 0.15 / 0.90 |
-| Spring, `k_push=3` | 0.94 | 5 | 0.22 / 0.38 | 2.11 | 0.12 / 0.90 |
-| Spring, measured 6 rounds after averaging | 0.46 | 4 | 0.19 / 0.40 | 1.93 | 0.71 / 0.99 |
-
-What this says so far:
-
-1. **Circles work.** With push/pull and averaging, the system recovers exactly the 4 hidden
-   groups from conversation lengths alone. Without push/pull it fragments into 9 circles.
-2. **Averaging is what forces identity into the embedding.** With averaging, the embedding
-   picks the right person 92% of the time. Without it, each person's identity hides in their
-   private weights and the embedding is nearly meaningless (27%).
-3. **The embedding is not yet expressive enough to be the whole person.** Right after
-   averaging, an agent's own speech is clearly from the right group (91%) but only rarely
-   pins down the exact individual (11%, chance is 2%). A few rounds later the private
-   weights have re-absorbed the individual detail (71%) and the embedding matters less.
-   Closing this gap is the main open problem.
-4. **The threshold matters.** A low `good_seconds` calls most exchanges good and squeezes
-   everyone together; a high one keeps people apart and fragments circles.
-
-Caveats: one seed, tiny model, synthetic styles. Nearest-embedding matching only slightly
-lengthened conversations (about 42 to 45 simulated seconds).
+The first version of this prototype (one network object per person, results in the history of
+this folder) was replaced by a vectorised simulator that produces the same qualitative behaviour
+and runs populations of several hundred people.
 
 ## Next
 
-- Make the per-person part more expressive (for example low-rank per-layer adapters instead
-  of gains only) and average only the shared part, then re-measure point 3.
-- Real text chats on a small pretrained language model.
+- Real text chats on a small pretrained language model, with the embedding acting at many sites.
 - Voice: an end-to-end, full-duplex speech-to-speech model rather than separate speech-to-text
   and text-to-speech. Candidate base: Kyutai Moshi (7B, open weights, LoRA fine-tuning via
   `moshi-finetune`), or NVIDIA PersonaPlex, which is Moshi plus a voice-prompt embedding and a
   text role prompt. These models take a two-channel conversation, one speaker per channel, so
   one recorded exchange between two people trains both agents: A's with A on the model channel,
-  and B's with the channels swapped. The per-person part is the voice embedding plus a small
-  adapter; circles average the adapters.
+  and B's with the channels swapped.
