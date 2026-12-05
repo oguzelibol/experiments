@@ -1,11 +1,13 @@
 """Run the simulated circles prototype.
 
     python run.py                                   # full system
+    python run.py --tuned                           # tuned settings (see THEORY.md)
     python run.py --variant no_social               # ablation
     python run.py --set good_seconds=20 k_push=2    # override any Config field
 """
 import argparse
 import json
+import os
 import time
 from dataclasses import replace, asdict, fields
 
@@ -45,11 +47,14 @@ def run(overrides, verbose=False, threads=1):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", choices=VARIANTS, default="full")
+    ap.add_argument("--tuned", action="store_true", help="start from the tuned settings in tuned.json")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", default="results.json")
     args = ap.parse_args()
     over = dict(VARIANTS[args.variant])
+    if args.tuned:
+        over.update(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tuned.json"))))
     over.update(kv.split("=") for kv in args.set)
     res = run(over, verbose=True, threads=args.threads)
     print(f"({res['seconds']:.0f}s)")

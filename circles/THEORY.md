@@ -201,6 +201,7 @@ than recognising them.
 ## Reproduce
 
     pip install -r requirements.txt
+    python run.py --tuned                                                          # one tuned run, about 1 minute
     python sweep.py baseline capacity timescale spring data drift combo refine   # about 1 hour on 4 cores
     python scale.py --sizes 48 96 192 384 768                                      # about 1 hour
     python sweep.py levers192
