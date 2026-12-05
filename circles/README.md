@@ -20,7 +20,9 @@ averages with the leaders of other circles.
 | `model.py` | `CircleLM`: a small GRU language model whose layers are multiplied by the person's gains. |
 | `network.py` | The loop: matching, conversations, the push/pull loss, local training, circle formation, hierarchical weight averaging. All hyperparameters live in `Config`. |
 | `evaluate.py` | Metrics (below). |
-| `run.py` | Entry point. `python run.py --variant full --set good_seconds=20 k_push=2` |
+| `run.py` | Entry point. `python run.py --variant full --set good_seconds=20 k_push=2`. Writes `runs/<name>.json` after every evaluation, so a run can be watched while it trains. |
+| `runs/` | One JSON per run: config, status, and per-round metrics, training losses, conversation-length histogram and a 2-D embedding/circle snapshot. |
+| `dashboard/` | `export.py` flattens `runs/*.json` into the four tables the experiment dashboard reads; `index.html` is the dashboard page. |
 
 ## The push/pull loss
 
@@ -85,6 +87,20 @@ What this says so far:
 
 Caveats: one seed, tiny model, synthetic styles. Nearest-embedding matching only slightly
 lengthened conversations (about 42 to 45 simulated seconds).
+
+## Dashboard
+
+The experiment dashboard shows, for any run and against any other: status and progress, the key
+outputs (identity accuracy, circles vs hidden groups, purity, AI fidelity, own-text loss), every
+metric over training rounds for all runs at once, the embedding map with circles and leaders at any
+round, the conversation-length histogram against `good_seconds`, the full hyperparameter table, and
+a comparison table of all ablations and sweeps.
+
+    python run.py --name my_run --note "what changed" --set k_push=2 log_every=10
+    python dashboard/export.py      # -> dashboard/data/{runs,curves,embeddings,conv_hist}.json
+
+Then upload the four files to the dashboard (or ask Claude to). The runs in `runs/` reproduce the
+results table above with `log_every=10`, plus a second seed of the baseline.
 
 ## Next
 

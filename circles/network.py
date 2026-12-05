@@ -109,7 +109,12 @@ class CirclesNetwork:
         for i, a in enumerate(self.agents):
             a.history = [pop.utterance(i) for _ in range(cfg.history)]
         self.circles = [list(range(cfg.n_people))]
+        self.leaders = []
         self.conv_lengths = []
+        self._reset_window()
+
+    def _reset_window(self):
+        self._win = {"social": [], "lm": [], "anchor": [], "seconds": [], "matched_near": []}
 
     # ---- embeddings -------------------------------------------------------
     def emb_matrix(self):
@@ -132,10 +137,12 @@ class CirclesNetwork:
             if not free:
                 break
             cand = list(free)
-            if random.random() < self.cfg.explore:
+            explore = random.random() < self.cfg.explore
+            if explore:
                 j = random.choice(cand)
             else:
                 j = min(cand, key=lambda c: D[i, c].item())
+            self._win["matched_near"].append(0.0 if explore else 1.0)
             free.discard(j)
             pairs.append((i, j))
         return pairs
@@ -147,6 +154,7 @@ class CirclesNetwork:
             return ei.clone(), ej.clone()
         ei_, ej_ = ei.clone().requires_grad_(), ej.clone().requires_grad_()
         loss = social_loss(emb_dist(ei_, ej_), seconds, turns, self.cfg)
+        self._win["social"].append(loss.item())
         gi, gj = torch.autograd.grad(loss, [ei_, ej_])
         n = ei.numel()
         return ei - self.cfg.social_lr * n * gi, ej - self.cfg.social_lr * n * gj
@@ -164,6 +172,8 @@ class CirclesNetwork:
             a.opt.zero_grad()
             loss.backward()
             a.opt.step()
+        self._win["lm"].append(lm.item())
+        self._win["anchor"].append(anchor.item())
         a.targets, a.pending = [], 0
 
     # ---- 5. circles and hierarchical averaging -----------------------------
@@ -202,6 +212,7 @@ class CirclesNetwork:
                     p.data.lerp_(mean, cfg.inner_mix)
             centroid = self.emb_matrix()[circle].mean(0)
             leaders.append(min(circle, key=lambda i: torch.norm(flat(self.agents[i].emb.detach()) - centroid).item()))
+        self.leaders = leaders
         if len(leaders) > 1:
             lparams = [list(self.agents[i].model.parameters()) for i in leaders]
             gmeans = [torch.stack([p.data for p in ps]).mean(0) for ps in zip(*lparams)]
@@ -211,13 +222,45 @@ class CirclesNetwork:
                         p.data.lerp_(g, cfg.outer_mix)
 
     # ---- main loop ---------------------------------------------------------
-    def run(self, evaluator=None):
-        cfg, logs = self.cfg, []
+    def train_stats(self):
+        """Training signals averaged over the rounds since the last log."""
+        w, cfg = self._win, self.cfg
+        mean = lambda v: float(np.mean(v)) if v else None
+        sec = np.array(w["seconds"])
+        hist, _ = np.histogram(sec, bins=np.arange(0, 125, 5)) if len(sec) else (np.zeros(24), None)
+        return {"loss_social": mean(w["social"]), "loss_lm": mean(w["lm"]), "loss_anchor": mean(w["anchor"]),
+                "frac_good": float((sec > cfg.good_seconds).mean()) if len(sec) else None,
+                "frac_near_match": mean(w["matched_near"]), "n_conv": int(len(sec)),
+                "sec_hist": hist.astype(int).tolist()}
+
+    def snapshot(self, prev=None):
+        """2-D PCA of the embeddings plus circle membership, for the dashboard."""
+        E = self.emb_matrix().numpy()
+        X = E - E.mean(0)
+        _, _, Vt = np.linalg.svd(X, full_matrices=False)
+        xy = X @ Vt[:2].T
+        if prev is not None:  # keep axis signs stable between snapshots
+            for k in range(2):
+                if np.dot(xy[:, k], np.array(prev)[:, k]) < 0:
+                    xy[:, k] *= -1
+        circle_of = [0] * len(E)
+        for c, members in enumerate(sorted(self.circles, key=len, reverse=True)):
+            for i in members:
+                circle_of[i] = c
+        return {"xy": np.round(xy, 4).tolist(), "circle": circle_of,
+                "leaders": [int(i) for i in self.leaders],
+                "circle_sizes": sorted([len(c) for c in self.circles], reverse=True),
+                "emb_norm_dev": float(np.sqrt(((E - 1) ** 2).mean()))}
+
+    def run(self, evaluator=None, on_log=None):
+        """on_log(logs) is called after every evaluation, so a run can be watched live."""
+        cfg, logs, prev = self.cfg, [], None
         for r in range(1, cfg.rounds + 1):
             for i, j in self.match():
                 turns, ui, uj = self.pop.converse(i, j, cfg.max_turns)
                 seconds = cfg.sec_per_token * sum(len(u) - 2 for u in ui + uj)
                 self.conv_lengths.append((i, j, seconds))
+                self._win["seconds"].append(seconds)
                 ti, tj = self.social_targets(i, j, turns, seconds)
                 for k, utts, t in ((i, ui, ti), (j, uj, tj)):
                     a = self.agents[k]
@@ -232,6 +275,12 @@ class CirclesNetwork:
             if evaluator and (r % cfg.log_every == 0 or r == cfg.rounds):
                 m = evaluator(self)
                 m["round"] = r
-                logs.append(m)
                 print(" ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in m.items()), flush=True)
+                m.update(self.train_stats())
+                m["snapshot"] = self.snapshot(prev)
+                prev = m["snapshot"]["xy"]
+                self._reset_window()
+                logs.append(m)
+                if on_log:
+                    on_log(logs)
         return logs

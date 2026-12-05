@@ -1,0 +1,515 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.cx { display: flex; flex-direction: column; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.cx h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.cx h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.cx-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-sm); }
+.cx-lede { margin: var(--cds-gap-xs) 0 0; max-width: 62em; line-height: 1.5; }
+.cx-lede b { font-variant-numeric: tabular-nums; }
+.cx-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.cx-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: end; }
+.cx-controls label { display: flex; flex-direction: column; gap: 4px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.cx-runinfo { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md) var(--cds-gap-xl); align-items: center; font-size: var(--cds-font-size-body); }
+.cx-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--cds-font-size-caption); border: 1px solid var(--color-border-line); }
+.cx-pill.done { color: var(--color-ok); border-color: var(--color-ok); }
+.cx-pill.running { color: var(--color-warn); border-color: var(--color-warn); }
+.cx-prog { width: 160px; height: 6px; border-radius: 3px; background: var(--cds-chart-grid); overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+.cx-prog > i { display: block; height: 100%; background: var(--color-fg-muted); }
+.cx-muted { color: var(--color-fg-muted); }
+.cx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--cds-gap-md); }
+.cx-tile .cx-k { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.cx-tile .cx-v { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin: 4px 0 2px; min-height: 1.2em; }
+.cx-tile .cx-d { font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; min-height: 1.3em; }
+.cx-good { color: var(--color-ok); } .cx-bad { color: var(--color-bad); }
+.cx-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--cds-gap-lg); }
+.cx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--cds-gap-md); }
+.cx-chart { position: relative; min-height: 170px; }
+.cx-chart h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; }
+.cx-chart .cx-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 4px; }
+.cx-plot { position: relative; min-height: 150px; }
+.cx-map { position: relative; min-height: 340px; }
+.cx-hist { position: relative; min-height: 200px; }
+.cx svg text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.cx svg .domain, .cx svg .tick line { stroke: var(--cds-chart-axis); }
+.cx svg .cx-gridl line { stroke: var(--cds-chart-grid); }
+.cx svg .cx-gridl .domain { display: none; }
+.cx-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-sm); }
+.cx-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cx-sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.cx-sw.dot { width: 9px; height: 9px; border-radius: 50%; }
+.cx-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 5; font-variant-numeric: tabular-nums; }
+.cx-tablewrap { overflow-x: auto; }
+.cx table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.cx th, .cx td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.cx th:first-child, .cx td:first-child, .cx th.l, .cx td.l { text-align: left; }
+.cx th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+.cx tr.cx-sel td { background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
+.cx tbody tr { cursor: pointer; }
+.cx td.cx-diff { font-weight: var(--cds-font-weight-medium); }
+.cx-round { display: flex; align-items: center; gap: var(--cds-gap-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-sm); }
+.cx-round input { flex: 1; max-width: 360px; }
+.cx details { font-size: var(--cds-font-size-body); line-height: 1.5; }
+.cx details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+.cx code { font-size: 0.92em; }
+.cx-err { color: var(--color-bad); font-size: var(--cds-font-size-caption); }
+</style>
+
+<div class="cx">
+  <header id="top">
+    <h1>Circles experiments</h1>
+    <p class="cx-lede">In the baseline run the system formed <b data-draw="t-circles" data-source="runs" data-field="circles" data-where="run=full" class="dash-skeleton">—</b> circles for <b data-draw="t-groups" data-source="runs" data-field="cfg_n_groups" data-where="run=full" class="dash-skeleton">—</b> hidden groups, and a person's own embedding picks them out of <b data-draw="t-people" data-source="runs" data-field="cfg_n_people" data-where="run=full" class="dash-skeleton">—</b> people <b data-draw="t-ident" data-source="runs" data-field="ident" data-where="run=full" class="dash-skeleton">—</b> of the time. Without weight averaging that falls to <b data-draw="t-ident-noavg" data-source="runs" data-field="ident" data-where="run=no_averaging" class="dash-skeleton">—</b>. <span class="cx-muted"><span data-draw="t-done" class="dash-skeleton">—</span> of <span data-draw="t-total" class="dash-skeleton">—</span> runs finished.</span></p>
+  </header>
+
+  <section id="run" class="cx-card">
+    <div class="cx-controls">
+      <label>Run to inspect
+        <select class="dash-select" data-draw="sel-run" aria-label="Run to inspect" data-source="runs"></select>
+      </label>
+      <label>Compare against
+        <select class="dash-select" data-draw="sel-cmp" aria-label="Compare against" data-source="runs"></select>
+      </label>
+    </div>
+    <div class="cx-runinfo" data-draw="runinfo" data-source="runs" style="margin-top: var(--cds-gap-md);">—</div>
+  </section>
+
+  <section id="outputs">
+    <h2>Key outputs, last evaluated round</h2>
+    <p class="cx-sub">The inspected run, with the change against the compared run underneath.</p>
+    <div class="cx-tiles">
+      <div class="cx-card cx-tile" id="tile-ident"><div class="cx-k">Identity accuracy (chance 2%)</div><div class="cx-v" data-draw="kpi" data-metric="ident">—</div><div class="cx-d" data-draw="kpi-d" data-metric="ident"></div></div>
+      <div class="cx-card cx-tile" id="tile-circles"><div class="cx-k">Circles found (hidden groups: 4)</div><div class="cx-v" data-draw="kpi" data-metric="circles">—</div><div class="cx-d" data-draw="kpi-d" data-metric="circles"></div></div>
+      <div class="cx-card cx-tile" id="tile-purity"><div class="cx-k">Circle purity (1 = one group per circle)</div><div class="cx-v" data-draw="kpi" data-metric="purity">—</div><div class="cx-d" data-draw="kpi-d" data-metric="purity"></div></div>
+      <div class="cx-card cx-tile" id="tile-aif"><div class="cx-k">AI speech matches the person (chance 2%)</div><div class="cx-v" data-draw="kpi" data-metric="ai_fidelity">—</div><div class="cx-d" data-draw="kpi-d" data-metric="ai_fidelity"></div></div>
+      <div class="cx-card cx-tile" id="tile-aig"><div class="cx-k">AI speech matches the group (chance 25%)</div><div class="cx-v" data-draw="kpi" data-metric="ai_group_fidelity">—</div><div class="cx-d" data-draw="kpi-d" data-metric="ai_group_fidelity"></div></div>
+      <div class="cx-card cx-tile" id="tile-nll"><div class="cx-k">Own-text loss (best possible 1.64)</div><div class="cx-v" data-draw="kpi" data-metric="nll_own">—</div><div class="cx-d" data-draw="kpi-d" data-metric="nll_own"></div></div>
+    </div>
+  </section>
+
+  <section id="progress">
+    <h2>Progress over training rounds</h2>
+    <div class="cx-legend">
+      <span><i class="cx-sw" style="background: var(--cds-chart-series-1, currentColor)" data-draw="sw-sel"></i>Inspected run</span>
+      <span><i class="cx-sw" data-draw="sw-cmp"></i>Compared run</span>
+      <span><i class="cx-sw" style="background: var(--cds-chart-muted)"></i>Other runs</span>
+      <span><i class="cx-sw" style="background: none; border-top: 1px dashed var(--cds-chart-reference); height: 0"></i>Chance, target or best possible</span>
+    </div>
+    <div class="cx-grid" data-source="curves">
+      <div class="cx-card cx-chart" id="c-ident"><h3>Identity accuracy</h3><p class="cx-note">Own embedding is the best fit for unseen text</p><div class="cx-plot" data-draw="curve" data-metric="ident"></div></div>
+      <div class="cx-card cx-chart" id="c-circles"><h3>Circles found</h3><p class="cx-note">Dashed line: number of hidden groups</p><div class="cx-plot" data-draw="curve" data-metric="circles"></div></div>
+      <div class="cx-card cx-chart" id="c-aif"><h3>AI speech matches the person</h3><p class="cx-note">Agent's own output most likely its person's</p><div class="cx-plot" data-draw="curve" data-metric="ai_fidelity"></div></div>
+      <div class="cx-card cx-chart" id="c-aig"><h3>AI speech matches the group</h3><p class="cx-note">Same at group level</p><div class="cx-plot" data-draw="curve" data-metric="ai_group_fidelity"></div></div>
+      <div class="cx-card cx-chart" id="c-nll"><h3>Own-text loss</h3><p class="cx-note">Lower is better; dashed line is the true style</p><div class="cx-plot" data-draw="curve" data-metric="nll_own"></div></div>
+      <div class="cx-card cx-chart" id="c-purity"><h3>Circle purity</h3><p class="cx-note">Share of people in a circle of their own group</p><div class="cx-plot" data-draw="curve" data-metric="purity"></div></div>
+      <div class="cx-card cx-chart" id="c-dout"><h3>Distance across groups</h3><p class="cx-note">Mean embedding distance between hidden groups</p><div class="cx-plot" data-draw="curve" data-metric="d_out"></div></div>
+      <div class="cx-card cx-chart" id="c-din"><h3>Distance within groups</h3><p class="cx-note">Mean embedding distance inside a hidden group</p><div class="cx-plot" data-draw="curve" data-metric="d_in"></div></div>
+      <div class="cx-card cx-chart" id="c-good"><h3>Exchanges counted as good</h3><p class="cx-note">Share of conversations longer than good_seconds</p><div class="cx-plot" data-draw="curve" data-metric="frac_good"></div></div>
+      <div class="cx-card cx-chart" id="c-social"><h3>Push/pull loss</h3><p class="cx-note">Mean spring loss per conversation</p><div class="cx-plot" data-draw="curve" data-metric="loss_social"></div></div>
+    </div>
+  </section>
+
+  <section class="cx-two">
+    <div class="cx-card" id="structure">
+      <h2>Embeddings and circles</h2>
+      <p class="cx-sub">Each dot is a person, placed by the first two principal components of their embedding. Color is the hidden group the system never sees; lines join each person to their circle's leader (ringed).</p>
+      <div class="cx-round" data-draw="round-ctl" data-source="embeddings"></div>
+      <div class="cx-legend">
+        <span><i class="cx-sw dot" style="background: var(--cds-chart-series-1)" data-draw="sw-g" data-g="0"></i>Group 1</span>
+        <span><i class="cx-sw dot" data-draw="sw-g" data-g="1"></i>Group 2</span>
+        <span><i class="cx-sw dot" data-draw="sw-g" data-g="2"></i>Group 3</span>
+        <span><i class="cx-sw dot" data-draw="sw-g" data-g="3"></i>Group 4</span>
+      </div>
+      <div class="cx-map" data-draw="map" data-source="embeddings"></div>
+    </div>
+    <div class="cx-card" id="lengths">
+      <h2>Conversation lengths</h2>
+      <p class="cx-sub">Simulated seconds per conversation in the rounds before the chosen evaluation. Conversations right of the dashed line count as good and pull the pair together; shorter ones push them apart.</p>
+      <div class="cx-hist" data-draw="hist" data-source="conv_hist runs"></div>
+    </div>
+  </section>
+
+  <section id="inputs" class="cx-card">
+    <h2>Inputs: run configuration</h2>
+    <p class="cx-sub">The hyperparameters that drive the push/pull spring, training and circle averaging. Values that differ from the baseline are bold.</p>
+    <div class="cx-tablewrap" data-draw="cfg" data-source="runs"></div>
+  </section>
+
+  <section id="compare" class="cx-card">
+    <h2>All runs: ablations and sweeps</h2>
+    <p class="cx-sub">Last evaluated round of every run. Green and red mark a clear gain or loss against the baseline. Click a row to inspect it.</p>
+    <div class="cx-tablewrap">
+      <table data-source="runs" data-row-key="run">
+        <thead><tr>
+          <th data-field="run">Run</th><th class="l" data-field="kind">Kind</th><th class="l" data-field="changed">Changed</th><th data-field="round">Round</th>
+          <th data-field="ident">Identity</th><th data-field="circles">Circles</th><th data-field="purity">Purity</th>
+          <th data-field="ai_fidelity">AI person</th><th data-field="ai_group_fidelity">AI group</th><th data-field="nll_own">Own loss</th>
+          <th data-field="d_in">Dist. in</th><th data-field="d_out">Dist. across</th>
+        </tr></thead>
+        <tbody data-draw="runs-table"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details id="about">
+    <summary>What the metrics mean, and how to add a run</summary>
+    <p><b>Identity accuracy</b>: for each person's unseen text, is their own embedding the best fit out of everyone's? <b>Circles found</b> and <b>purity</b>: how many circles the clustering formed, and whether each holds people of one hidden group. <b>AI speech matches the person / group</b>: when a person's agent talks on its own, how often is its output most likely that exact person's (or their group's)? <b>Own-text loss</b>: how well the person's model predicts their unseen text; 1.64 is the loss of their true style. <b>Distance within / across groups</b>: embedding distances, which should be small inside a group and large across.</p>
+    <p>To add a run: <code>python run.py --name my_run --note "what I changed" --set k_push=2</code> writes <code>circles/runs/my_run.json</code> after every evaluation, then <code>python dashboard/export.py</code> rebuilds the four tables this page reads. Ask Claude to upload them here, or replace the files in Sources.</p>
+  </details>
+</div>
+
+<script>
+(() => {
+  const P = () => Object.assign({run: 'full', cmp: 'no_averaging', round: null}, dash.params());
+  window.cxP = P;
+  const pct = d3.format('.0%'), f2 = d3.format('.2f'), f3 = d3.format('.3f');
+  const FMT = {ident: pct, group_ident: pct, purity: pct, ai_fidelity: pct, ai_group_fidelity: pct, frac_good: pct, frac_near_match: pct,
+    circles: d3.format('d'), nll_own: f2, nll_other: f2, d_in: f3, d_out: f3, loss_social: d3.format('.4f'), conv_sec: d3.format('.0f'), rho: f2};
+  const HIGHER = {ident: true, purity: true, ai_fidelity: true, ai_group_fidelity: true, nll_own: false, d_in: false, d_out: true, group_ident: true};
+  window.cxFMT = (m, v) => v == null ? '–' : (FMT[m] || f3)(v);
+  window.cxHIGHER = HIGHER;
+  window.cxRow = (name) => { const r = dash.data('runs'); return r.status === 'ok' ? r.data.find((d) => d.run === name) : null; };
+  window.cxColors = () => ({sel: dash.colors[0], cmp: dash.colors[1]});
+
+  dash.calc('deltas', {
+    title: 'Inspected run minus compared run',
+    description: 'Last-round value of each key output for the inspected run, the compared run, and the difference.',
+    inputs: ['runs'],
+    fn: (runs) => {
+      const p = Object.assign({run: 'full', cmp: 'no_averaging'}, dash.params());
+      const a = runs.find((r) => r.run === p.run), b = runs.find((r) => r.run === p.cmp);
+      return ['ident', 'circles', 'purity', 'ai_fidelity', 'ai_group_fidelity', 'nll_own'].map((m) => ({
+        metric: m, run: p.run, compared: p.cmp,
+        value: a ? a[m] : null, compared_value: b ? b[m] : null,
+        delta: a && b && a[m] != null && b[m] != null ? a[m] - b[m] : null,
+      }));
+    },
+  });
+
+  // --- headline sentence
+  const word = (name, run, field, fmt) => dash.draw(name, (el) => {
+    const r = dash.data('runs');
+    if (r.status === 'loading') return;
+    el.classList.remove('dash-skeleton');
+    const row = r.status === 'ok' ? r.data.find((d) => d.run === run) : null;
+    el.textContent = row && row[field] != null ? fmt(row[field]) : '—';
+  });
+  word('t-circles', 'full', 'circles', String);
+  word('t-groups', 'full', 'cfg_n_groups', String);
+  word('t-people', 'full', 'cfg_n_people', String);
+  word('t-ident', 'full', 'ident', pct);
+  word('t-ident-noavg', 'no_averaging', 'ident', pct);
+  dash.calc('done_count', {title: 'Finished runs', description: 'Runs whose status is done.', inputs: ['runs'],
+    fn: (runs) => runs.filter((r) => r.status === 'done').length});
+  dash.draw('t-done', (el) => {
+    const c = dash.data('done_count'); if (c.status === 'loading') return;
+    el.classList.remove('dash-skeleton'); el.replaceChildren();
+    const s = el.appendChild(document.createElement('span'));
+    s.dataset.source = 'done_count'; s.textContent = c.status === 'ok' ? c.data : '—';
+  });
+  dash.draw('t-total', (el) => {
+    const r = dash.data('runs'); if (r.status === 'loading') return;
+    el.classList.remove('dash-skeleton');
+    el.textContent = r.status === 'ok' ? r.data.length : '—';
+  });
+
+  // --- selectors
+  const selector = (name, key) => dash.draw(name, (sel) => {
+    const r = dash.data('runs');
+    const rows = r.status === 'ok' ? r.data : [];
+    sel.replaceChildren(...rows.map((d) => new Option(`${d.run}${d.status === 'running' ? ' (running)' : ''}`, d.run)));
+    sel.value = P()[key];
+    sel.onchange = () => dash.setParams({[key]: sel.value});
+  });
+  selector('sel-run', 'run');
+  selector('sel-cmp', 'cmp');
+
+  dash.draw('runinfo', (el) => {
+    const r = dash.data('runs');
+    if (r.status !== 'ok') { el.textContent = r.status === 'error' ? 'Runs failed to load.' : '—'; return; }
+    const d = r.data.find((x) => x.run === P().run);
+    el.replaceChildren();
+    if (!d) { el.textContent = 'No such run.'; return; }
+    const at = `run=${encodeURIComponent(d.run)}`;
+    const add = (html) => { const s = document.createElement('span'); el.appendChild(s); return s; };
+    const mk = (parent, field, text, cls) => { const s = document.createElement('span'); s.dataset.source = 'runs'; s.dataset.field = field; s.dataset.where = at; s.textContent = text; if (cls) s.className = cls; parent.appendChild(s); return s; };
+    let s = add(); mk(s, 'status', d.status, `cx-pill ${d.status}`);
+    s = add(); const bar = s.appendChild(document.createElement('span')); bar.className = 'cx-prog';
+    const fill = bar.appendChild(document.createElement('i')); fill.style.width = `${Math.min(100, 100 * d.round / d.rounds)}%`;
+    s.append('Round '); mk(s, 'round', d.round); s.append(' of '); mk(s, 'rounds', d.rounds);
+    s = add(); s.className = 'cx-muted'; mk(s, 'elapsed_min', d.elapsed_min); s.append(' min');
+    s = add(); s.className = 'cx-muted'; s.append('Changed from baseline: '); mk(s, 'changed', d.changed);
+    if (d.note) { s = add(); mk(s, 'note', d.note); }
+  });
+
+  // --- KPI tiles
+  dash.draw('kpi', (el) => {
+    const m = el.dataset.metric, r = dash.data('runs');
+    if (r.status !== 'ok') { el.textContent = '—'; return; }
+    const d = r.data.find((x) => x.run === P().run);
+    el.replaceChildren();
+    const s = el.appendChild(document.createElement('span'));
+    s.dataset.source = 'runs'; s.dataset.field = m; s.dataset.where = `run=${encodeURIComponent(P().run)}`;
+    s.textContent = d ? cxFMT(m, d[m]) : '—';
+  });
+  dash.draw('kpi-d', (el) => {
+    const m = el.dataset.metric, c = dash.data('deltas');
+    el.replaceChildren();
+    if (c.status !== 'ok') return;
+    const row = c.data.find((x) => x.metric === m);
+    if (!row || row.delta == null || row.run === row.compared) { el.textContent = row && row.run === row.compared ? 'Same run compared' : ''; return; }
+    const s = el.appendChild(document.createElement('span'));
+    s.dataset.source = 'deltas'; s.dataset.field = 'delta'; s.dataset.where = `metric=${m}`;
+    const v = row.delta, isPct = FMT[m] === pct;
+    s.textContent = (v > 0 ? '+' : v < 0 ? '−' : '±') + (isPct ? `${Math.abs(Math.round(v * 100))} pts` : cxFMT(m, Math.abs(v)));
+    if (m in HIGHER && Math.abs(v) > (isPct ? 0.02 : 0.01)) s.className = (v > 0) === HIGHER[m] ? 'cx-good' : 'cx-bad';
+    el.append(` vs ${row.compared}`);
+  });
+
+  // legend swatches
+  dash.draw('sw-sel', (el) => { el.style.background = dash.colors[0]; });
+  dash.draw('sw-cmp', (el) => { el.style.background = dash.colors[1]; });
+  dash.draw('sw-g', (el) => { el.style.background = dash.colors[+el.dataset.g]; });
+})();
+</script>
+
+<script>
+(() => {
+  const REF = {ident: (r) => 1 / r.cfg_n_people, ai_fidelity: (r) => 1 / r.cfg_n_people, ai_group_fidelity: (r) => 1 / r.cfg_n_groups,
+    circles: (r) => r.cfg_n_groups, nll_own: (r) => r.nll_true, purity: () => 1};
+  const PCTM = new Set(['ident', 'ai_fidelity', 'ai_group_fidelity', 'purity', 'frac_good']);
+
+  dash.draw('curve', (el) => {
+    const m = el.dataset.metric, c = dash.data('curves');
+    el.replaceChildren();
+    if (c.status !== 'ok') { const p = el.appendChild(document.createElement('p')); p.className = c.status === 'error' ? 'cx-err' : 'cx-muted'; p.textContent = c.status === 'error' ? 'Curves failed to load.' : '—'; return; }
+    const {run, cmp} = cxP();
+    const rows = c.data.filter((d) => d[m] != null);
+    const byRun = d3.group(rows, (d) => d.run);
+    const W = el.clientWidth || 300, H = 150, M = {t: 8, r: 10, b: 22, l: 40};
+    const x = d3.scaleLinear().domain([0, d3.max(rows, (d) => d.round) || 1]).range([M.l, W - M.r]);
+    const base = cxRow(run) || cxRow('full');
+    const ref = REF[m] && base ? REF[m](base) : null;
+    const ext = d3.extent(rows.map((d) => d[m]).concat(ref != null ? [ref] : []));
+    const lo = PCTM.has(m) || m === 'circles' || m.startsWith('loss') || m.startsWith('d_') ? 0 : ext[0];
+    const y = d3.scaleLinear().domain([lo, ext[1] || 1]).nice(4).range([H - M.b, M.t]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', `${m} by round for every run; inspected run ${run}, compared ${cmp}`);
+    const yAxis = d3.axisLeft(y).ticks(4).tickSize(-(W - M.l - M.r)).tickFormat(PCTM.has(m) ? d3.format('.0%') : m === 'circles' ? d3.format('d') : d3.format('~r'));
+    svg.append('g').attr('class', 'cx-gridl').attr('transform', `translate(${M.l},0)`).call(yAxis);
+    svg.append('g').attr('transform', `translate(0,${H - M.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 70))).tickSizeOuter(0));
+    if (ref != null) svg.append('line').attr('x1', M.l).attr('x2', W - M.r).attr('y1', y(ref)).attr('y2', y(ref))
+      .style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 3');
+    const line = d3.line().x((d) => x(d.round)).y((d) => y(d[m]));
+    const order = [...byRun.keys()].sort((a, b) => (a === run) - (b === run) || (a === cmp) - (b === cmp));
+    for (const k of order) {
+      const isSel = k === run, isCmp = k === cmp && !isSel;
+      svg.append('path').datum(byRun.get(k)).attr('d', line).attr('fill', 'none')
+        .style('stroke', isSel ? dash.colors[0] : isCmp ? dash.colors[1] : 'var(--cds-chart-muted)')
+        .attr('stroke-width', isSel || isCmp ? 2 : 1).attr('stroke-opacity', isSel || isCmp ? 1 : 0.6);
+    }
+    // hover: crosshair + values of inspected and compared runs
+    const tip = d3.select(el).append('div').attr('class', 'cx-tip').style('display', 'none');
+    const vline = svg.append('line').attr('y1', M.t).attr('y2', H - M.b).style('stroke', 'var(--cds-chart-axis)').style('display', 'none');
+    const dots = [run, cmp].map((k, i) => svg.append('circle').attr('r', 4).style('fill', dash.colors[i]).style('stroke', 'var(--color-panel)').attr('stroke-width', 2).style('display', 'none'));
+    const rounds = [...new Set(rows.map((d) => d.round))].sort((a, b) => a - b);
+    svg.append('rect').attr('x', M.l).attr('y', M.t).attr('width', W - M.l - M.r).attr('height', H - M.t - M.b).attr('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const rr = rounds[d3.minIndex(rounds, (r) => Math.abs(x(r) - px))];
+        vline.attr('x1', x(rr)).attr('x2', x(rr)).style('display', null);
+        const lines = [`Round ${rr}`];
+        [run, cmp].forEach((k, i) => {
+          const d = (byRun.get(k) || []).find((q) => q.round === rr);
+          if (d) { dots[i].attr('cx', x(rr)).attr('cy', y(d[m])).style('display', null); lines.push(`${k}: ${cxFMT(m, d[m])}`); } else dots[i].style('display', 'none');
+        });
+        tip.style('display', null).text('');
+        lines.forEach((t, i) => tip.append('div').text(t).style('font-weight', i ? null : 'var(--cds-font-weight-medium)'));
+        const tw = tip.node().offsetWidth;
+        tip.style('left', `${Math.min(W - tw, Math.max(0, x(rr) + 10 > W - tw ? x(rr) - tw - 10 : x(rr) + 10))}px`).style('top', '4px');
+      })
+      .on('pointerleave', () => { tip.style('display', 'none'); vline.style('display', 'none'); dots.forEach((d) => d.style('display', 'none')); });
+  });
+
+  // --- round slider for the map and histogram
+  dash.draw('round-ctl', (el) => {
+    const e = dash.data('embeddings');
+    el.replaceChildren();
+    if (e.status !== 'ok') return;
+    const {run} = cxP();
+    const rounds = [...new Set(e.data.filter((d) => d.run === run).map((d) => d.round))].sort((a, b) => a - b);
+    if (!rounds.length) { el.textContent = 'No snapshots for this run yet.'; return; }
+    const cur = rounds.includes(cxP().round) ? cxP().round : rounds[rounds.length - 1];
+    el.append('Round');
+    const inp = el.appendChild(document.createElement('input'));
+    inp.type = 'range'; inp.min = 0; inp.max = rounds.length - 1; inp.step = 1; inp.value = rounds.indexOf(cur);
+    inp.setAttribute('aria-label', 'Evaluation round');
+    const lab = el.appendChild(document.createElement('b')); lab.textContent = cur;
+    inp.oninput = () => { lab.textContent = rounds[+inp.value]; };
+    inp.onchange = () => dash.setParams({round: rounds[+inp.value]});
+  });
+  window.cxRound = (rows) => {
+    const rounds = [...new Set(rows.map((d) => d.round))].sort((a, b) => a - b);
+    return rounds.includes(cxP().round) ? cxP().round : rounds[rounds.length - 1];
+  };
+
+  dash.draw('map', (el) => {
+    const e = dash.data('embeddings');
+    el.replaceChildren();
+    if (e.status !== 'ok') { const p = el.appendChild(document.createElement('p')); p.className = e.status === 'error' ? 'cx-err' : 'cx-muted'; p.textContent = e.status === 'error' ? 'Embeddings failed to load.' : '—'; return; }
+    const {run} = cxP();
+    const all = e.data.filter((d) => d.run === run);
+    if (!all.length) return;
+    const rd = cxRound(all);
+    const pts = all.filter((d) => d.round === rd);
+    const W = el.clientWidth || 340, H = Math.max(300, Math.min(420, W * 0.8)), M = 18;
+    const xe = d3.extent(pts, (d) => d.x), ye = d3.extent(pts, (d) => d.y);
+    const span = Math.max(xe[1] - xe[0], ye[1] - ye[0]) || 1;
+    const k = Math.min((W - 2 * M) / (xe[1] - xe[0] || span), (H - 2 * M) / (ye[1] - ye[0] || span));
+    const cx0 = (xe[0] + xe[1]) / 2, cy0 = (ye[0] + ye[1]) / 2;
+    const X = (v) => W / 2 + (v - cx0) * k, Y = (v) => H / 2 - (v - cy0) * k;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', `Embedding map for ${run} at round ${rd}: ${pts.length} people colored by hidden group, joined to circle leaders`);
+    const leaderOf = new Map();
+    pts.filter((d) => d.leader).forEach((d) => leaderOf.set(d.circle, d));
+    svg.append('g').selectAll('line').data(pts.filter((d) => leaderOf.has(d.circle) && !d.leader)).join('line')
+      .attr('x1', (d) => X(d.x)).attr('y1', (d) => Y(d.y)).attr('x2', (d) => X(leaderOf.get(d.circle).x)).attr('y2', (d) => Y(leaderOf.get(d.circle).y))
+      .style('stroke', 'var(--cds-chart-muted)').attr('stroke-width', 1).attr('stroke-opacity', 0.7);
+    const tip = d3.select(el).append('div').attr('class', 'cx-tip').style('display', 'none');
+    const sizes = d3.rollup(pts, (v) => v.length, (d) => d.circle);
+    svg.append('g').selectAll('circle').data(pts).join('circle')
+      .attr('cx', (d) => X(d.x)).attr('cy', (d) => Y(d.y)).attr('r', (d) => d.leader ? 7 : 5)
+      .style('fill', (d) => dash.colors[(d.group - 1) % dash.colors.length])
+      .style('stroke', (d) => d.leader ? 'var(--color-fg)' : 'var(--color-panel)').attr('stroke-width', 2)
+      .on('pointerenter', (ev, d) => {
+        tip.style('display', null).text('');
+        tip.append('div').style('font-weight', 'var(--cds-font-weight-medium)').text(`Person ${d.person}${d.leader ? ' (circle leader)' : ''}`);
+        tip.append('div').text(`Hidden group ${d.group}`);
+        tip.append('div').text(`Circle ${d.circle} of ${sizes.size}, ${sizes.get(d.circle)} people`);
+        const tw = tip.node().offsetWidth, px = X(d.x), py = Y(d.y);
+        tip.style('left', `${Math.max(0, Math.min(W - tw, px + 10))}px`).style('top', `${Math.max(0, py - 50)}px`);
+      })
+      .on('pointerleave', () => tip.style('display', 'none'));
+    const t = svg.append('text').attr('x', 4).attr('y', H - 6);
+    t.text(`Round ${rd} · ${sizes.size} circles`);
+  });
+
+  dash.draw('hist', (el) => {
+    const h = dash.data('conv_hist');
+    el.replaceChildren();
+    if (h.status !== 'ok') { const p = el.appendChild(document.createElement('p')); p.className = h.status === 'error' ? 'cx-err' : 'cx-muted'; p.textContent = h.status === 'error' ? 'Conversation lengths failed to load.' : '—'; return; }
+    const {run} = cxP();
+    const all = h.data.filter((d) => d.run === run);
+    if (!all.length) return;
+    const rd = cxRound(all);
+    const bins = all.filter((d) => d.round === rd);
+    const row = cxRow(run);
+    const good = row ? row.cfg_good_seconds : null;
+    const W = el.clientWidth || 340, H = 200, M = {t: 10, r: 10, b: 30, l: 36};
+    const x = d3.scaleLinear().domain([0, 120]).range([M.l, W - M.r]);
+    const y = d3.scaleLinear().domain([0, d3.max(bins, (d) => d.count) || 1]).nice(4).range([H - M.b, M.t]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', `Histogram of conversation length in seconds for ${run} before round ${rd}; good threshold ${good} seconds`);
+    svg.append('g').attr('class', 'cx-gridl').attr('transform', `translate(${M.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(W - M.l - M.r)));
+    svg.append('g').attr('transform', `translate(0,${H - M.b})`).call(d3.axisBottom(x).ticks(6).tickFormat((v) => `${v}s`).tickSizeOuter(0));
+    const tip = d3.select(el).append('div').attr('class', 'cx-tip').style('display', 'none');
+    svg.append('g').selectAll('rect').data(bins).join('rect')
+      .attr('x', (d) => x(d.sec_from) + 1).attr('width', (d) => Math.max(1, x(d.sec_from + 5) - x(d.sec_from) - 2))
+      .attr('y', (d) => y(d.count)).attr('height', (d) => y(0) - y(d.count)).attr('rx', 2)
+      .style('fill', (d) => d.sec_from >= good ? dash.colors[0] : 'var(--cds-chart-muted)')
+      .on('pointerenter', (ev, d) => {
+        tip.style('display', null).text(`${d.sec_from}–${d.sec_from + 5}s: ${d.count} conversations`);
+        const tw = tip.node().offsetWidth;
+        tip.style('left', `${Math.max(0, Math.min(W - tw, x(d.sec_from)))}px`).style('top', `${Math.max(0, y(d.count) - 30)}px`);
+      })
+      .on('pointerleave', () => tip.style('display', 'none'));
+    if (good != null) {
+      svg.append('line').attr('x1', x(good)).attr('x2', x(good)).attr('y1', M.t).attr('y2', H - M.b).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 3');
+      svg.append('text').attr('x', x(good) + 4).attr('y', M.t + 10).text(`good_seconds = ${good}`);
+    }
+  });
+})();
+</script>
+
+<script>
+(() => {
+  const CFG = [
+    ['cfg_social', 'Push/pull on', 'Spring loss between matched embeddings'],
+    ['cfg_social_loss', 'Push/pull form', 'spring or the first-draft contrastive loss'],
+    ['cfg_good_seconds', 'good_seconds', 'Conversation length that counts as a good exchange'],
+    ['cfg_sharpness_seconds', 'sharpness_seconds', 'How gradual bad turns into good'],
+    ['cfg_d_near', 'd_near', 'Target distance after a very good exchange'],
+    ['cfg_d_far', 'd_far', 'Target distance after a very bad exchange'],
+    ['cfg_k_pull', 'k_pull', 'Pull strength when a pair is too far'],
+    ['cfg_k_push', 'k_push', 'Push strength when a pair is too close'],
+    ['cfg_anchor', 'anchor', 'Weight of new-minus-old embedding loss'],
+    ['cfg_x_matches', 'x_matches', 'Train after this many conversations'],
+    ['cfg_averaging', 'Averaging on', 'Weight averaging within and across circles'],
+    ['cfg_avg_every', 'avg_every', 'Rounds between averaging'],
+    ['cfg_circle_threshold', 'circle_threshold', 'Clustering cut, in median distances'],
+    ['cfg_outer_mix', 'outer_mix', 'How far leaders move to the cross-circle mean'],
+    ['cfg_explore', 'explore', 'Chance of a random match instead of nearest'],
+    ['cfg_rounds', 'rounds', 'Training rounds'],
+    ['cfg_n_people', 'n_people', 'Simulated people'],
+    ['cfg_n_groups', 'n_groups', 'Hidden groups'],
+    ['cfg_seed', 'seed', 'Random seed'],
+  ];
+  dash.draw('cfg', (el) => {
+    const r = dash.data('runs');
+    el.replaceChildren();
+    if (r.status !== 'ok') { const p = el.appendChild(document.createElement('p')); p.className = r.status === 'error' ? 'cx-err' : 'cx-muted'; p.textContent = r.status === 'error' ? 'Runs failed to load.' : '—'; return; }
+    const {run, cmp} = cxP();
+    const cols = [...new Set(['full', run, cmp])].map((n) => r.data.find((d) => d.run === n)).filter(Boolean);
+    const base = r.data.find((d) => d.run === 'full');
+    const t = el.appendChild(document.createElement('table'));
+    const hr = t.appendChild(document.createElement('thead')).appendChild(document.createElement('tr'));
+    ['Hyperparameter', 'Meaning', ...cols.map((c) => c.run === 'full' ? 'full (baseline)' : c.run)].forEach((h, i) => {
+      const th = hr.appendChild(document.createElement('th')); th.textContent = h; if (i < 2) th.className = 'l';
+    });
+    const tb = t.appendChild(document.createElement('tbody'));
+    for (const [f, label, meaning] of CFG) {
+      const tr = tb.appendChild(document.createElement('tr'));
+      const a = tr.appendChild(document.createElement('td')); a.className = 'l'; const code = a.appendChild(document.createElement('code')); code.textContent = label;
+      const b = tr.appendChild(document.createElement('td')); b.className = 'l cx-muted'; b.textContent = meaning;
+      for (const c of cols) {
+        const td = tr.appendChild(document.createElement('td'));
+        const s = td.appendChild(document.createElement('span'));
+        s.dataset.source = 'runs'; s.dataset.field = f; s.dataset.where = `run=${encodeURIComponent(c.run)}`;
+        s.textContent = String(c[f]);
+        if (base && c[f] !== base[f]) td.className = 'cx-diff';
+      }
+    }
+  });
+
+  const COLS = ['run', 'kind', 'changed', 'round', 'ident', 'circles', 'purity', 'ai_fidelity', 'ai_group_fidelity', 'nll_own', 'd_in', 'd_out'];
+  dash.draw('runs-table', (tb) => {
+    const r = dash.data('runs');
+    tb.replaceChildren();
+    if (r.status !== 'ok') {
+      const td = tb.appendChild(document.createElement('tr')).appendChild(document.createElement('td'));
+      td.colSpan = COLS.length; td.className = r.status === 'error' ? 'cx-err' : 'cx-muted'; td.textContent = r.status === 'error' ? 'Runs failed to load.' : '—'; return;
+    }
+    const base = r.data.find((d) => d.run === 'full');
+    const {run} = cxP();
+    for (const d of r.data) {
+      const tr = tb.appendChild(document.createElement('tr'));
+      tr.dataset.key = encodeURIComponent(d.run);
+      if (d.run === run) tr.className = 'cx-sel';
+      tr.onclick = () => dash.setParams({run: d.run});
+      for (const c of COLS) {
+        const td = tr.appendChild(document.createElement('td'));
+        if (c === 'run') td.textContent = d.run + (d.status === 'running' ? ' …' : '');
+        else if (c === 'kind' || c === 'changed') { td.textContent = d[c]; td.classList.add('l'); }
+        else if (c === 'round') td.textContent = `${d.round}/${d.rounds}`;
+        else {
+          td.textContent = cxFMT(c, d[c]);
+          if (base && d.run !== 'full' && c in cxHIGHER && d[c] != null && base[c] != null) {
+            const diff = d[c] - base[c], tol = c === 'circles' ? 0 : Math.max(0.03, Math.abs(base[c]) * 0.05);
+            if (Math.abs(diff) > tol) td.classList.add((diff > 0) === cxHIGHER[c] ? 'cx-good' : 'cx-bad');
+          }
+          if (c === 'circles' && d.circles != null) td.classList.add(d.circles === d.cfg_n_groups ? 'cx-good' : 'cx-bad');
+        }
+      }
+    }
+  });
+})();
+</script>
