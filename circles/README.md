@@ -74,7 +74,7 @@ Circles themselves do not help tell people apart in this simulation: a three-lev
 the same as an all-personal one. See "Round 4" in `THEORY.md`.
 
 How hard a person is to find depends on how many people share their circle and on how much is
-heard, not on the size of the population ("Round 5"): about 0.75, 0.65, 0.55 and 0.45 from one
+heard, not on the size of the population ("Round 5"): about 0.75, 0.65, 0.55 and 0.44 from one
 utterance in circles of 6, 12, 24 and 48, at every population from 96 to 768, and 99% or more
 from eight. Listening until the best candidate leads by a fixed margin reaches 99% after 2.4
 to 3.8 utterances on average.
