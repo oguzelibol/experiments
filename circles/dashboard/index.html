@@ -172,6 +172,8 @@
     <p class="cx-sub cx-expnote" data-exp="lora_follow" hidden>Follow-ups on the LoRA-4 adapter: averaging interval, no averaging, embedding learning rate, and one shared network with a stronger anchor.</p>
     <p class="cx-sub cx-expnote" data-exp="hier" hidden>Hierarchical adapters: part of each adapter's rank (circle_rank) is shared by the person's circle, the rest is personal, with full or shorter history. “adapter” is tuned_adapter.json.</p>
     <p class="cx-sub cx-expnote" data-exp="levers192" hidden>Do the two main levers still work with 192 people in 16 groups?</p>
+    <p class="cx-sub cx-expnote" data-exp="grid" hidden>Scaling grid: adapter setup (personal + circle rank), population size n and circle size. See figures/grid.png for the per-cell curves and predictions.</p>
+    <p class="cx-sub cx-expnote" data-exp="sequential" hidden>Listen until confident: the same grid cells, scored when the reader may keep listening until sure. Bars still show the fixed 4-utterance result.</p>
     <p class="cx-sub cx-expnote" data-exp="data" hidden>How much history each person keeps, with a small or large embedding.</p>
     <div class="cx-bars" data-draw="sweep-bars" data-source="sweeps"></div>
     <div class="cx-tablewrap" style="margin-top: var(--cds-gap-md);">
