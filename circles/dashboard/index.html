@@ -30,6 +30,7 @@
 .cx-plot { position: relative; min-height: 150px; }
 .cx-map { position: relative; min-height: 340px; }
 .cx-hist { position: relative; min-height: 200px; }
+.cx-bars { position: relative; min-height: 120px; }
 .cx svg text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
 .cx svg .domain, .cx svg .tick line { stroke: var(--cds-chart-axis); }
 .cx svg .cx-gridl line { stroke: var(--cds-chart-grid); }
@@ -58,7 +59,7 @@
 <div class="cx">
   <header id="top">
     <h1>Circles experiments</h1>
-    <p class="cx-lede">In the baseline run the system formed <b data-draw="t-circles" data-source="runs" data-field="circles" data-where="run=full" class="dash-skeleton">—</b> circles for <b data-draw="t-groups" data-source="runs" data-field="cfg_n_groups" data-where="run=full" class="dash-skeleton">—</b> hidden groups, and a person's own embedding picks them out of <b data-draw="t-people" data-source="runs" data-field="cfg_n_people" data-where="run=full" class="dash-skeleton">—</b> people <b data-draw="t-ident" data-source="runs" data-field="ident" data-where="run=full" class="dash-skeleton">—</b> of the time. Without weight averaging that falls to <b data-draw="t-ident-noavg" data-source="runs" data-field="ident" data-where="run=no_averaging" class="dash-skeleton">—</b>. <span class="cx-muted"><span data-draw="t-done" class="dash-skeleton">—</span> of <span data-draw="t-total" class="dash-skeleton">—</span> runs finished.</span></p>
+    <p class="cx-lede">With the tuned settings the right person is found from 4 short utterances <b data-draw="t-id4" data-source="runs" data-field="id4_post" data-where="run=tuned" class="dash-skeleton">—</b> of the time among <b data-draw="t-people" data-source="runs" data-field="cfg_n_people" data-where="run=tuned" class="dash-skeleton">—</b> people, against <b data-draw="t-id4-full" data-source="runs" data-field="id4_post" data-where="run=full" class="dash-skeleton">—</b> with the default settings and <b data-draw="t-oracle" data-source="runs" data-field="oracle4" data-where="run=tuned" class="dash-skeleton">—</b> at best. It formed <b data-draw="t-circles" data-source="runs" data-field="circles" data-where="run=tuned" class="dash-skeleton">—</b> circles for <b data-draw="t-groups" data-source="runs" data-field="cfg_n_groups" data-where="run=tuned" class="dash-skeleton">—</b> hidden groups. <span class="cx-muted"><span data-draw="t-done" class="dash-skeleton">—</span> of <span data-draw="t-total" class="dash-skeleton">—</span> runs finished.</span></p>
   </header>
 
   <section id="run" class="cx-card">
@@ -77,12 +78,12 @@
     <h2>Key outputs, last evaluated round</h2>
     <p class="cx-sub">The inspected run, with the change against the compared run underneath.</p>
     <div class="cx-tiles">
-      <div class="cx-card cx-tile" id="tile-ident"><div class="cx-k">Identity accuracy (chance 2%)</div><div class="cx-v" data-draw="kpi" data-metric="ident">—</div><div class="cx-d" data-draw="kpi-d" data-metric="ident"></div></div>
+      <div class="cx-card cx-tile" id="tile-id4"><div class="cx-k">Found from 4 utterances (chance 2%)</div><div class="cx-v" data-draw="kpi" data-metric="id4_post">—</div><div class="cx-d" data-draw="kpi-d" data-metric="id4_post"></div></div>
+      <div class="cx-card cx-tile" id="tile-id1"><div class="cx-k">Found from 1 utterance (chance 2%)</div><div class="cx-v" data-draw="kpi" data-metric="id1_post">—</div><div class="cx-d" data-draw="kpi-d" data-metric="id1_post"></div></div>
       <div class="cx-card cx-tile" id="tile-circles"><div class="cx-k">Circles found (hidden groups: 4)</div><div class="cx-v" data-draw="kpi" data-metric="circles">—</div><div class="cx-d" data-draw="kpi-d" data-metric="circles"></div></div>
       <div class="cx-card cx-tile" id="tile-purity"><div class="cx-k">Circle purity (1 = one group per circle)</div><div class="cx-v" data-draw="kpi" data-metric="purity">—</div><div class="cx-d" data-draw="kpi-d" data-metric="purity"></div></div>
-      <div class="cx-card cx-tile" id="tile-aif"><div class="cx-k">AI speech matches the person (chance 2%)</div><div class="cx-v" data-draw="kpi" data-metric="ai_fidelity">—</div><div class="cx-d" data-draw="kpi-d" data-metric="ai_fidelity"></div></div>
-      <div class="cx-card cx-tile" id="tile-aig"><div class="cx-k">AI speech matches the group (chance 25%)</div><div class="cx-v" data-draw="kpi" data-metric="ai_group_fidelity">—</div><div class="cx-d" data-draw="kpi-d" data-metric="ai_group_fidelity"></div></div>
-      <div class="cx-card cx-tile" id="tile-nll"><div class="cx-k">Own-text loss (best possible 1.64)</div><div class="cx-v" data-draw="kpi" data-metric="nll_own">—</div><div class="cx-d" data-draw="kpi-d" data-metric="nll_own"></div></div>
+      <div class="cx-card cx-tile" id="tile-aip"><div class="cx-k">AI speech matches the person (chance 2%)</div><div class="cx-v" data-draw="kpi" data-metric="ai_person">—</div><div class="cx-d" data-draw="kpi-d" data-metric="ai_person"></div></div>
+      <div class="cx-card cx-tile" id="tile-aig"><div class="cx-k">AI speech matches the group (chance 25%)</div><div class="cx-v" data-draw="kpi" data-metric="ai_group">—</div><div class="cx-d" data-draw="kpi-d" data-metric="ai_group"></div></div>
     </div>
   </section>
 
@@ -95,16 +96,18 @@
       <span><i class="cx-sw" style="background: none; border-top: 1px dashed var(--cds-chart-reference); height: 0"></i>Chance, target or best possible</span>
     </div>
     <div class="cx-grid" data-source="curves">
-      <div class="cx-card cx-chart" id="c-ident"><h3>Identity accuracy</h3><p class="cx-note">Own embedding is the best fit for unseen text</p><div class="cx-plot" data-draw="curve" data-metric="ident"></div></div>
+      <div class="cx-card cx-chart" id="c-id4_post"><h3>Found from 4 utterances</h3><p class="cx-note">Circle-averaged reader; dashed line is the best possible</p><div class="cx-plot" data-draw="curve" data-metric="id4_post"></div></div>
+      <div class="cx-card cx-chart" id="c-id1_post"><h3>Found from 1 utterance</h3><p class="cx-note">Dashed line is the best possible</p><div class="cx-plot" data-draw="curve" data-metric="id1_post"></div></div>
+      <div class="cx-card cx-chart" id="c-id4_pre"><h3>Found from 4, before averaging</h3><p class="cx-note">Private reader; a gap to the line above means identity leaked into private weights</p><div class="cx-plot" data-draw="curve" data-metric="id4_pre"></div></div>
+      <div class="cx-card cx-chart" id="c-dprime_post"><h3>Separability d′</h3><p class="cx-note">How far the nearest impostor sits from the person, per utterance</p><div class="cx-plot" data-draw="curve" data-metric="dprime_post"></div></div>
+      <div class="cx-card cx-chart" id="c-eff_in_post"><h3>Efficiency</h3><p class="cx-note">Share of the true difference between two group members that the model captures</p><div class="cx-plot" data-draw="curve" data-metric="eff_in_post"></div></div>
       <div class="cx-card cx-chart" id="c-circles"><h3>Circles found</h3><p class="cx-note">Dashed line: number of hidden groups</p><div class="cx-plot" data-draw="curve" data-metric="circles"></div></div>
-      <div class="cx-card cx-chart" id="c-aif"><h3>AI speech matches the person</h3><p class="cx-note">Agent's own output most likely its person's</p><div class="cx-plot" data-draw="curve" data-metric="ai_fidelity"></div></div>
-      <div class="cx-card cx-chart" id="c-aig"><h3>AI speech matches the group</h3><p class="cx-note">Same at group level</p><div class="cx-plot" data-draw="curve" data-metric="ai_group_fidelity"></div></div>
-      <div class="cx-card cx-chart" id="c-nll"><h3>Own-text loss</h3><p class="cx-note">Lower is better; dashed line is the true style</p><div class="cx-plot" data-draw="curve" data-metric="nll_own"></div></div>
       <div class="cx-card cx-chart" id="c-purity"><h3>Circle purity</h3><p class="cx-note">Share of people in a circle of their own group</p><div class="cx-plot" data-draw="curve" data-metric="purity"></div></div>
-      <div class="cx-card cx-chart" id="c-dout"><h3>Distance across groups</h3><p class="cx-note">Mean embedding distance between hidden groups</p><div class="cx-plot" data-draw="curve" data-metric="d_out"></div></div>
-      <div class="cx-card cx-chart" id="c-din"><h3>Distance within groups</h3><p class="cx-note">Mean embedding distance inside a hidden group</p><div class="cx-plot" data-draw="curve" data-metric="d_in"></div></div>
-      <div class="cx-card cx-chart" id="c-good"><h3>Exchanges counted as good</h3><p class="cx-note">Share of conversations longer than good_seconds</p><div class="cx-plot" data-draw="curve" data-metric="frac_good"></div></div>
-      <div class="cx-card cx-chart" id="c-social"><h3>Push/pull loss</h3><p class="cx-note">Mean spring loss per conversation</p><div class="cx-plot" data-draw="curve" data-metric="loss_social"></div></div>
+      <div class="cx-card cx-chart" id="c-ai_person"><h3>AI speech matches the person</h3><p class="cx-note">Agent's own output most likely its person's</p><div class="cx-plot" data-draw="curve" data-metric="ai_person"></div></div>
+      <div class="cx-card cx-chart" id="c-ai_group"><h3>AI speech matches the group</h3><p class="cx-note">Same at group level</p><div class="cx-plot" data-draw="curve" data-metric="ai_group"></div></div>
+      <div class="cx-card cx-chart" id="c-nll_post"><h3>Own-text loss</h3><p class="cx-note">Per token, lower is better; dashed line is the true style</p><div class="cx-plot" data-draw="curve" data-metric="nll_post"></div></div>
+      <div class="cx-card cx-chart" id="c-frac_good"><h3>Exchanges counted as good</h3><p class="cx-note">Share of conversations longer than good_seconds</p><div class="cx-plot" data-draw="curve" data-metric="frac_good"></div></div>
+      <div class="cx-card cx-chart" id="c-loss_social"><h3>Push/pull loss</h3><p class="cx-note">Mean spring loss per conversation</p><div class="cx-plot" data-draw="curve" data-metric="loss_social"></div></div>
     </div>
   </section>
 
@@ -130,41 +133,73 @@
 
   <section id="inputs" class="cx-card">
     <h2>Inputs: run configuration</h2>
-    <p class="cx-sub">The hyperparameters that drive the push/pull spring, training and circle averaging. Values that differ from the baseline are bold.</p>
+    <p class="cx-sub">The hyperparameters that drive the push/pull spring, training and circle averaging. Values that differ from the default settings (full) are bold.</p>
     <div class="cx-tablewrap" data-draw="cfg" data-source="runs"></div>
   </section>
 
   <section id="compare" class="cx-card">
     <h2>All runs: ablations and sweeps</h2>
-    <p class="cx-sub">Last evaluated round of every run. Green and red mark a clear gain or loss against the baseline. Click a row to inspect it.</p>
+    <p class="cx-sub">Last evaluated round of every run. Green and red mark a clear gain or loss against the default settings (full). Click a row to inspect it.</p>
     <div class="cx-tablewrap">
       <table data-source="runs" data-row-key="run">
         <thead><tr>
           <th data-field="run">Run</th><th class="l" data-field="kind">Kind</th><th class="l" data-field="changed">Changed</th><th data-field="round">Round</th>
-          <th data-field="ident">Identity</th><th data-field="circles">Circles</th><th data-field="purity">Purity</th>
-          <th data-field="ai_fidelity">AI person</th><th data-field="ai_group_fidelity">AI group</th><th data-field="nll_own">Own loss</th>
-          <th data-field="d_in">Dist. in</th><th data-field="d_out">Dist. across</th>
+          <th data-field="id4_post">Found (4)</th><th data-field="id1_post">Found (1)</th><th data-field="id4_pre">Found (4), pre</th><th data-field="circles">Circles</th><th data-field="purity">Purity</th>
+          <th data-field="ai_person">AI person</th><th data-field="ai_group">AI group</th><th data-field="dprime_post">d′</th>
         </tr></thead>
         <tbody data-draw="runs-table"></tbody>
       </table>
     </div>
   </section>
 
+  <section id="sweeps" class="cx-card">
+    <h2>Sweeps: what each setting does to identification</h2>
+    <p class="cx-sub">Final results of the experiments in sweep.py and scale.py, averaged over seeds (200 rounds each, so a little below the 300-round runs above). Bars show how often the right person is found from 4 utterances; the dashed line is the default settings.</p>
+    <div class="cx-controls" style="margin-bottom: var(--cds-gap-sm);">
+      <label>Experiment
+        <select class="dash-select" data-draw="sel-exp" aria-label="Experiment" data-source="sweeps"></select>
+      </label>
+    </div>
+    <p class="cx-sub cx-expnote" data-exp="baseline" hidden>The default settings, two seeds.</p>
+    <p class="cx-sub cx-expnote" data-exp="capacity" hidden>How many places in the network the embedding acts on (emb_sites), network width (d), and vocabulary size.</p>
+    <p class="cx-sub cx-expnote" data-exp="timescale" hidden>How fast the embedding learns against the network (emb_lr, lr), and how often weights are averaged.</p>
+    <p class="cx-sub cx-expnote" data-exp="spring" hidden>The push/pull settings: no spring at all, target distances, anchor strength, the good/bad threshold, and pull or push alone.</p>
+    <p class="cx-sub cx-expnote" data-exp="drift" hidden>How far each private network drifts between averages: weight learning rate against averaging interval, how much is mixed, and how much training happens in between.</p>
+    <p class="cx-sub cx-expnote" data-exp="combo" hidden>The levers combined: a bigger embedding, a slow embedding with averaging every round, and a weak anchor with longer history.</p>
+    <p class="cx-sub cx-expnote" data-exp="refine" hidden>One change at a time around the tuned settings, to check they are a local optimum and whether the spring still matters.</p>
+    <p class="cx-sub cx-expnote" data-exp="scale" hidden>Growing the population from 48 to 768 people, default against tuned settings.</p>
+    <p class="cx-sub cx-expnote" data-exp="levers192" hidden>Do the two main levers still work with 192 people in 16 groups?</p>
+    <p class="cx-sub cx-expnote" data-exp="data" hidden>How much history each person keeps, with a small or large embedding.</p>
+    <div class="cx-bars" data-draw="sweep-bars" data-source="sweeps"></div>
+    <div class="cx-tablewrap" style="margin-top: var(--cds-gap-md);">
+      <table data-source="sweeps" data-row-key="key">
+        <thead><tr>
+          <th data-field="setting">Setting</th><th data-field="seeds">Seeds</th><th data-field="people">People</th><th data-field="id4_post">Found (4)</th><th data-field="id1_post">Found (1)</th><th data-field="id12_post">Found (12)</th>
+          <th data-field="id4_pre">Found (4), pre</th><th data-field="dprime_post">d′</th><th data-field="circles">Circles</th><th data-field="purity">Purity</th><th data-field="ai_person">AI person</th>
+        </tr></thead>
+        <tbody data-draw="sweep-table"></tbody>
+      </table>
+    </div>
+  </section>
+
   <details id="about">
     <summary>What the metrics mean, and how to add a run</summary>
-    <p><b>Identity accuracy</b>: for each person's unseen text, is their own embedding the best fit out of everyone's? <b>Circles found</b> and <b>purity</b>: how many circles the clustering formed, and whether each holds people of one hidden group. <b>AI speech matches the person / group</b>: when a person's agent talks on its own, how often is its output most likely that exact person's (or their group's)? <b>Own-text loss</b>: how well the person's model predicts their unseen text; 1.64 is the loss of their true style. <b>Distance within / across groups</b>: embedding distances, which should be small inside a group and large across.</p>
-    <p>To add a run: <code>python run.py --name my_run --note "what I changed" --set k_push=2</code> writes <code>circles/runs/my_run.json</code> after every evaluation, then <code>python dashboard/export.py</code> rebuilds the four tables this page reads. Ask Claude to upload them here, or replace the files in Sources.</p>
+    <p><b>Found from K utterances</b>: take K unseen utterances from a person and score them with the circle-averaged network under every person's embedding; the person is found if their own embedding scores best. Inside a circle everyone then shares weights, so only the embedding tells them apart. <b>Before averaging</b> uses the person's private network instead. <b>Best possible</b> is the same test using the true hidden styles. <b>d′</b>: how separable the nearest impostor is on one utterance. <b>Efficiency</b>: the share of the true difference between two members of a group that the model's scores capture. <b>Circles found</b> and <b>purity</b>: how many circles the clustering formed, and whether each holds people of one hidden group. <b>AI speech matches the person / group</b>: when a person's agent talks on its own, how often is its output most likely that exact person's (or their group's)? <b>Own-text loss</b>: per-token loss on the person's unseen text; the dashed line is their true style.</p>
+    <p>To add a run: <code>python run.py --tuned --name my_run --note "what I changed" --set k_push=2 log_every=10</code> writes <code>circles/runs/my_run.json</code> after every evaluation. Sweeps from <code>sweep.py</code> land in <code>circles/results/</code>. Then <code>python dashboard/export.py</code> rebuilds the tables this page reads; ask Claude to upload them here, or replace the files in Sources.</p>
   </details>
 </div>
 
 <script>
 (() => {
-  const P = () => Object.assign({run: 'full', cmp: 'no_averaging', round: null}, dash.params());
+  const P = () => Object.assign({run: 'tuned', cmp: 'full', round: null, exp: 'refine'}, dash.params());
   window.cxP = P;
   const pct = d3.format('.0%'), f2 = d3.format('.2f'), f3 = d3.format('.3f');
-  const FMT = {ident: pct, group_ident: pct, purity: pct, ai_fidelity: pct, ai_group_fidelity: pct, frac_good: pct, frac_near_match: pct,
-    circles: d3.format('d'), nll_own: f2, nll_other: f2, d_in: f3, d_out: f3, loss_social: d3.format('.4f'), conv_sec: d3.format('.0f'), rho: f2};
-  const HIGHER = {ident: true, purity: true, ai_fidelity: true, ai_group_fidelity: true, nll_own: false, d_in: false, d_out: true, group_ident: true};
+  const FMT = {id1_post: pct, id4_post: pct, id12_post: pct, id4_pre: pct, oracle1: pct, oracle4: pct, oracle12: pct, pred4_post: pct,
+    win_in4_post: pct, win_out4_post: pct, purity: pct, ai_person: pct, ai_group: pct, frac_good: pct, match_in_group: pct,
+    circles: d3.format('d'), nll_post: f2, nll_true: f2, dprime_post: f2, eff_in_post: f2, d_in: f3, d_out: f3, d_nn: f3,
+    loss_social: d3.format('.4f'), conv_sec: d3.format('.0f'), seconds: d3.format('.0f')};
+  const HIGHER = {id1_post: true, id4_post: true, id12_post: true, id4_pre: true, purity: true, ai_person: true, ai_group: true,
+    nll_post: false, dprime_post: true, eff_in_post: true};
   window.cxFMT = (m, v) => v == null ? '–' : (FMT[m] || f3)(v);
   window.cxHIGHER = HIGHER;
   window.cxRow = (name) => { const r = dash.data('runs'); return r.status === 'ok' ? r.data.find((d) => d.run === name) : null; };
@@ -175,9 +210,9 @@
     description: 'Last-round value of each key output for the inspected run, the compared run, and the difference.',
     inputs: ['runs'],
     fn: (runs) => {
-      const p = Object.assign({run: 'full', cmp: 'no_averaging'}, dash.params());
+      const p = Object.assign({run: 'tuned', cmp: 'full'}, dash.params());
       const a = runs.find((r) => r.run === p.run), b = runs.find((r) => r.run === p.cmp);
-      return ['ident', 'circles', 'purity', 'ai_fidelity', 'ai_group_fidelity', 'nll_own'].map((m) => ({
+      return ['id4_post', 'id1_post', 'circles', 'purity', 'ai_person', 'ai_group'].map((m) => ({
         metric: m, run: p.run, compared: p.cmp,
         value: a ? a[m] : null, compared_value: b ? b[m] : null,
         delta: a && b && a[m] != null && b[m] != null ? a[m] - b[m] : null,
@@ -193,11 +228,12 @@
     const row = r.status === 'ok' ? r.data.find((d) => d.run === run) : null;
     el.textContent = row && row[field] != null ? fmt(row[field]) : '—';
   });
-  word('t-circles', 'full', 'circles', String);
-  word('t-groups', 'full', 'cfg_n_groups', String);
-  word('t-people', 'full', 'cfg_n_people', String);
-  word('t-ident', 'full', 'ident', pct);
-  word('t-ident-noavg', 'no_averaging', 'ident', pct);
+  word('t-id4', 'tuned', 'id4_post', pct);
+  word('t-people', 'tuned', 'cfg_n_people', String);
+  word('t-id4-full', 'full', 'id4_post', pct);
+  word('t-oracle', 'tuned', 'oracle4', pct);
+  word('t-circles', 'tuned', 'circles', String);
+  word('t-groups', 'tuned', 'cfg_n_groups', String);
   dash.calc('done_count', {title: 'Finished runs', description: 'Runs whose status is done.', inputs: ['runs'],
     fn: (runs) => runs.filter((r) => r.status === 'done').length});
   dash.draw('t-done', (el) => {
@@ -274,9 +310,9 @@
 
 <script>
 (() => {
-  const REF = {ident: (r) => 1 / r.cfg_n_people, ai_fidelity: (r) => 1 / r.cfg_n_people, ai_group_fidelity: (r) => 1 / r.cfg_n_groups,
-    circles: (r) => r.cfg_n_groups, nll_own: (r) => r.nll_true, purity: () => 1};
-  const PCTM = new Set(['ident', 'ai_fidelity', 'ai_group_fidelity', 'purity', 'frac_good']);
+  const REF = {id4_post: (r) => r.oracle4, id4_pre: (r) => r.oracle4, id1_post: (r) => r.oracle1, ai_person: (r) => 1 / r.cfg_n_people,
+    ai_group: (r) => 1 / r.cfg_n_groups, circles: (r) => r.cfg_n_groups, nll_post: (r) => r.nll_true, purity: () => 1, eff_in_post: () => 1};
+  const PCTM = new Set(['id1_post', 'id4_post', 'id4_pre', 'ai_person', 'ai_group', 'purity', 'frac_good']);
 
   dash.draw('curve', (el) => {
     const m = el.dataset.metric, c = dash.data('curves');
@@ -290,7 +326,7 @@
     const base = cxRow(run) || cxRow('full');
     const ref = REF[m] && base ? REF[m](base) : null;
     const ext = d3.extent(rows.map((d) => d[m]).concat(ref != null ? [ref] : []));
-    const lo = PCTM.has(m) || m === 'circles' || m.startsWith('loss') || m.startsWith('d_') ? 0 : ext[0];
+    const lo = PCTM.has(m) || m === 'circles' || m.startsWith('loss') || m.startsWith('d') || m.startsWith('eff') ? 0 : ext[0];
     const y = d3.scaleLinear().domain([lo, ext[1] || 1]).nice(4).range([H - M.b, M.t]);
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
       .attr('aria-label', `${m} by round for every run; inspected run ${run}, compared ${cmp}`);
@@ -433,21 +469,27 @@
 <script>
 (() => {
   const CFG = [
-    ['cfg_social', 'Push/pull on', 'Spring loss between matched embeddings'],
-    ['cfg_social_loss', 'Push/pull form', 'spring or the first-draft contrastive loss'],
+    ['cfg_emb_sites', 'emb_sites', 'Where the embedding multiplies the network'],
+    ['cfg_emb_lr', 'emb_lr', 'Learning rate of the person embedding'],
+    ['cfg_lr', 'lr', 'Learning rate of the network weights'],
+    ['cfg_averaging', 'averaging', 'Weight averaging within and across circles'],
+    ['cfg_avg_every', 'avg_every', 'Rounds between averaging'],
+    ['cfg_anchor', 'anchor', 'Weight of the new-minus-old embedding loss'],
+    ['cfg_history_cap', 'history_cap', 'Recent utterances kept per person'],
+    ['cfg_social', 'social', 'Push/pull spring between matched embeddings'],
+    ['cfg_social_loss', 'social_loss', 'spring, or the first-draft contrastive loss'],
     ['cfg_good_seconds', 'good_seconds', 'Conversation length that counts as a good exchange'],
-    ['cfg_sharpness_seconds', 'sharpness_seconds', 'How gradual bad turns into good'],
+    ['cfg_sharpness_seconds', 'sharpness_seconds', 'How gradually bad turns into good'],
     ['cfg_d_near', 'd_near', 'Target distance after a very good exchange'],
     ['cfg_d_far', 'd_far', 'Target distance after a very bad exchange'],
     ['cfg_k_pull', 'k_pull', 'Pull strength when a pair is too far'],
     ['cfg_k_push', 'k_push', 'Push strength when a pair is too close'],
-    ['cfg_anchor', 'anchor', 'Weight of new-minus-old embedding loss'],
     ['cfg_x_matches', 'x_matches', 'Train after this many conversations'],
-    ['cfg_averaging', 'Averaging on', 'Weight averaging within and across circles'],
-    ['cfg_avg_every', 'avg_every', 'Rounds between averaging'],
+    ['cfg_local_steps', 'local_steps', 'Training steps each time'],
     ['cfg_circle_threshold', 'circle_threshold', 'Clustering cut, in median distances'],
-    ['cfg_outer_mix', 'outer_mix', 'How far leaders move to the cross-circle mean'],
+    ['cfg_outer_mix', 'outer_mix', 'How far everyone moves to the cross-circle mean'],
     ['cfg_explore', 'explore', 'Chance of a random match instead of nearest'],
+    ['cfg_d', 'd', 'Network width'],
     ['cfg_rounds', 'rounds', 'Training rounds'],
     ['cfg_n_people', 'n_people', 'Simulated people'],
     ['cfg_n_groups', 'n_groups', 'Hidden groups'],
@@ -462,7 +504,7 @@
     const base = r.data.find((d) => d.run === 'full');
     const t = el.appendChild(document.createElement('table'));
     const hr = t.appendChild(document.createElement('thead')).appendChild(document.createElement('tr'));
-    ['Hyperparameter', 'Meaning', ...cols.map((c) => c.run === 'full' ? 'full (baseline)' : c.run)].forEach((h, i) => {
+    ['Hyperparameter', 'Meaning', ...cols.map((c) => c.run === 'full' ? 'full (defaults)' : c.run)].forEach((h, i) => {
       const th = hr.appendChild(document.createElement('th')); th.textContent = h; if (i < 2) th.className = 'l';
     });
     const tb = t.appendChild(document.createElement('tbody'));
@@ -480,7 +522,7 @@
     }
   });
 
-  const COLS = ['run', 'kind', 'changed', 'round', 'ident', 'circles', 'purity', 'ai_fidelity', 'ai_group_fidelity', 'nll_own', 'd_in', 'd_out'];
+  const COLS = ['run', 'kind', 'changed', 'round', 'id4_post', 'id1_post', 'id4_pre', 'circles', 'purity', 'ai_person', 'ai_group', 'dprime_post'];
   dash.draw('runs-table', (tb) => {
     const r = dash.data('runs');
     tb.replaceChildren();
@@ -507,6 +549,97 @@
             if (Math.abs(diff) > tol) td.classList.add((diff > 0) === cxHIGHER[c] ? 'cx-good' : 'cx-bad');
           }
           if (c === 'circles' && d.circles != null) td.classList.add(d.circles === d.cfg_n_groups ? 'cx-good' : 'cx-bad');
+        }
+      }
+    }
+  });
+})();
+</script>
+
+<script>
+(() => {
+  const SCOLS = ['setting', 'seeds', 'people', 'id4_post', 'id1_post', 'id12_post', 'id4_pre', 'dprime_post', 'circles', 'purity', 'ai_person'];
+  const expOf = () => cxP().exp || 'refine';
+  const rowsOf = () => { const d = dash.data('sweeps'); return d.status === 'ok' ? d.data.filter((r) => r.experiment === expOf()) : []; };
+  const baseline = () => { const d = dash.data('sweeps'); return d.status === 'ok' ? d.data.find((r) => r.experiment === 'baseline') : null; };
+
+  dash.onData(() => {
+    document.querySelectorAll('.cx-expnote').forEach((p) => { p.hidden = p.dataset.exp !== expOf(); });
+  });
+
+  dash.draw('sel-exp', (sel) => {
+    const d = dash.data('sweeps');
+    const exps = d.status === 'ok' ? [...new Set(d.data.map((r) => r.experiment))] : [];
+    sel.replaceChildren(...exps.map((e) => new Option(e, e)));
+    sel.value = expOf();
+    sel.onchange = () => dash.setParams({exp: sel.value});
+  });
+
+  dash.draw('sweep-bars', (el) => {
+    const d = dash.data('sweeps');
+    el.replaceChildren();
+    if (d.status !== 'ok') { const p = el.appendChild(document.createElement('p')); p.className = d.status === 'error' ? 'cx-err' : 'cx-muted'; p.textContent = d.status === 'error' ? 'Sweeps failed to load.' : '—'; return; }
+    const rows = rowsOf(), base = baseline();
+    if (!rows.length) return;
+    const W = el.clientWidth || 400, bh = 18, gap = 6;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('role', 'img')
+      .attr('aria-label', `Share found from 4 utterances for each setting of the ${expOf()} experiment`);
+    const labels = svg.append('g');
+    let lw = 0;
+    rows.forEach((r) => { const t = labels.append('text').text(r.setting); lw = Math.max(lw, t.node().getComputedTextLength()); });
+    labels.remove();
+    const L = Math.min(lw + 10, W * 0.55), R = 44;
+    const H = rows.length * (bh + gap) + 24;
+    svg.attr('height', H);
+    const x = d3.scaleLinear().domain([0, 1]).range([L, W - R]);
+    svg.append('g').attr('class', 'cx-gridl').attr('transform', `translate(0,${H - 20})`)
+      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - L) / 80))).tickFormat(d3.format('.0%')).tickSize(-(H - 20)));
+    const tip = d3.select(el).append('div').attr('class', 'cx-tip').style('display', 'none');
+    const g = svg.append('g').selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${i * (bh + gap)})`);
+    g.append('text').attr('x', L - 6).attr('y', bh / 2 + 4).attr('text-anchor', 'end').text((r) => {
+      return r.setting.length > 60 ? r.setting.slice(0, 58) + '…' : r.setting;
+    });
+    g.append('rect').attr('x', L).attr('y', 0).attr('height', bh).attr('rx', 3)
+      .attr('width', (r) => Math.max(1, x(r.id4_post) - L)).style('fill', dash.colors[0]);
+    g.append('text').attr('x', (r) => x(r.id4_post) + 4).attr('y', bh / 2 + 4).text((r) => d3.format('.0%')(r.id4_post));
+    g.append('rect').attr('x', 0).attr('y', 0).attr('width', W).attr('height', bh).attr('fill', 'transparent')
+      .on('pointerenter', (ev, r) => {
+        tip.style('display', null).text('');
+        tip.append('div').style('font-weight', 'var(--cds-font-weight-medium)').text(r.setting);
+        tip.append('div').text(`Found from 1 / 4 / 12: ${cxFMT('id1_post', r.id1_post)} / ${cxFMT('id4_post', r.id4_post)} / ${cxFMT('id12_post', r.id12_post)}`);
+        tip.append('div').text(`Circles ${cxFMT('circles', r.circles)}, purity ${cxFMT('purity', r.purity)}, ${r.seeds} seed(s), ${r.people} people`);
+        const tw = tip.node().offsetWidth;
+        tip.style('left', `${Math.max(0, Math.min(W - tw, x(r.id4_post) - tw / 2))}px`).style('top', `${rows.indexOf(r) * (bh + gap) + bh + 4}px`);
+      })
+      .on('pointerleave', () => tip.style('display', 'none'));
+    if (base) {
+      svg.append('line').attr('x1', x(base.id4_post)).attr('x2', x(base.id4_post)).attr('y1', 0).attr('y2', H - 20)
+        .style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 3');
+    }
+  });
+
+  dash.draw('sweep-table', (tb) => {
+    const d = dash.data('sweeps');
+    tb.replaceChildren();
+    if (d.status !== 'ok') {
+      const td = tb.appendChild(document.createElement('tr')).appendChild(document.createElement('td'));
+      td.colSpan = SCOLS.length; td.className = d.status === 'error' ? 'cx-err' : 'cx-muted'; td.textContent = d.status === 'error' ? 'Sweeps failed to load.' : '—'; return;
+    }
+    const base = baseline();
+    for (const r of rowsOf()) {
+      const tr = tb.appendChild(document.createElement('tr'));
+      tr.dataset.key = encodeURIComponent(r.key);
+      tr.style.cursor = 'default';
+      for (const c of SCOLS) {
+        const td = tr.appendChild(document.createElement('td'));
+        if (c === 'setting') { td.textContent = r.setting; td.style.whiteSpace = 'normal'; td.style.minWidth = '14em'; }
+        else if (c === 'seeds' || c === 'people') td.textContent = r[c];
+        else {
+          td.textContent = cxFMT(c, r[c]);
+          if (base && r.experiment !== 'baseline' && r.people === 48 && c in cxHIGHER && r[c] != null) {
+            const diff = r[c] - base[c];
+            if (Math.abs(diff) > Math.max(0.03, Math.abs(base[c]) * 0.05)) td.classList.add((diff > 0) === cxHIGHER[c] ? 'cx-good' : 'cx-bad');
+          }
         }
       }
     }
