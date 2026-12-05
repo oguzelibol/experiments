@@ -14,6 +14,8 @@ BASE = {"rounds": 200, "log_every": 200}
 S = {"emb_sites": "layers+gi+gh"}
 T = {"emb_lr": 0.01, "avg_every": 1}
 
+TUNED_SET = {**S, **T, "anchor": 1.0, "history_cap": 600}
+
 EXPERIMENTS = {
     "baseline": [{}],
     # H2 capacity
@@ -41,6 +43,14 @@ EXPERIMENTS = {
               {**S, **T, "anchor": 1.0, "history_cap": 600},
               {**S, **T, "anchor": 1.0, "history_cap": 600, "lr": 1e-3},
               {**S, **T, "anchor": 1.0, "history_cap": 600, "d": 96}],
+    # One-at-a-time changes around the tuned setting: is it a local optimum, and do the spring
+    # settings matter once everything else is tuned?
+    "refine": [{**TUNED_SET, **v} for v in (
+        {"emb_lr": 0.003}, {"emb_lr": 0.03}, {"lr": 6e-3}, {"anchor": 0.0}, {"anchor": 3.0},
+        {"social": False}, {"good_seconds": 25.0}, {"good_seconds": 60.0}, {"d_near": 0.15},
+        {"k_push": 0.0}, {"social_lr": 0.4}, {"explore": 0.0}, {"explore": 0.5}, {"outer_mix": 1.0})],
+    # Do the two main levers still work on a larger population (192 people, 16 groups)?
+    "levers192": [{"n_people": 192, "n_groups": 16, **v} for v in (S, T)],
     # H5 data
     "data": [{"history_cap": h, "emb_sites": s} for s in ("layers", "layers+gi+gh") for h in (75, 150, 600)],
 }
