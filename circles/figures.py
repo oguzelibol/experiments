@@ -241,7 +241,7 @@ def fig_grid():
             ax.plot(xs, ys, marker="o", ms=5, lw=2, color=col, alpha=a, markeredgecolor="white")
         ax.text(xs[-1] + 15, ys[-1], f"{K} utterance{'s' if K > 1 else ''}\nheard", color=INK, va="center", fontsize=8)
     ax.set_xlim(100, 1050), ax.set_ylim(0.3, 1.02)
-    ax.set_xlabel("Utterances each person has said so far")
+    ax.set_xlabel("Utterances each person has said so far (lighter lines: smaller circles, 6 to 48)")
     ax.set_title("How much speech before a person can be found")
     fig.savefig("figures/grid.png")
 

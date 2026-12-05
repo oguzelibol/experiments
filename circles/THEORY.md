@@ -21,7 +21,9 @@ population grows to 768 people in 64 groups: 0.94 to 0.96 on 4 utterances at eve
 **Update (round 3).** Using a LoRA adapter as the person embedding, with one identical network
 for everyone, does better still: 0.66 on 1 utterance and 0.98 on 4 at 48 people, and 0.64 and
 0.97 at 768. See "Round 3" below; the settings are in `tuned_adapter.json`. Sharing part of the
-adapter inside each circle ("Round 4") neither helps nor hurts.
+adapter inside each circle ("Round 4") neither helps nor hurts. Across populations of 96 to 768
+and circles of 6 to 48 ("Round 5"), accuracy depends on the circle size and on how much is
+heard, not on the population; listening until confident reaches 99% in 2.4 to 3.8 utterances.
 
 ![What each lever does](figures/levers.png)
 
@@ -426,6 +428,96 @@ hidden groups at every population size. Where they could earn their place, untes
 newcomer with a handful of utterances could start from their circle's part of the adapter
 instead of from zero; and groups that differ too much for one network to serve.
 
+## Round 5: population size, number of circles, and utterances
+
+Oguz asked for scaling experiments over population size and the number of circles, and over
+the number of utterances ("lower is better, but it is fine to wait for more data"). `grid.py`
+runs 96, 192 and 384 people in hidden groups of 6, 12, 24 and 48 (2 to 64 circles), plus 768
+people in groups of 12 and 48. Every cell is run with the best setup (adapter with 4 personal
+components) and with the three-level adapter (4 personal + 4 circle), 2 seeds each, 52 runs.
+Each run is tested every 50 rounds on 1, 2, 4, 8 and 16 utterances.
+
+A number for every cell was written to `results/grid_predictions.jsonl` before any run (P7):
+the true styles of that exact population, with every impostor's separability shrunk by one
+factor, 0.85, fitted only on the earlier 48-person reference.
+
+![Population, circle size and utterances](figures/grid.png)
+
+### Right person from 1 utterance (measured, with the prediction in brackets)
+
+| People per circle | 96 people | 192 people | 384 people | 768 people |
+| --- | --- | --- | --- | --- |
+| 6 | 0.76 (0.76) | 0.74 (0.73) | 0.75 (0.74) | |
+| 12 | 0.65 (0.65) | 0.66 (0.65) | 0.65 (0.64) | 0.64 (0.64) |
+| 24 | 0.56 (0.53) | 0.56 (0.55) | 0.54 (0.53) | |
+| 48 | 0.46 (0.42) | 0.44 (0.42) | 0.45 (0.44) | 0.43 (0.42) |
+
+### Accuracy by utterances heard (mean over population sizes)
+
+| People per circle | 1 | 2 | 4 | 8 | 16 |
+| --- | --- | --- | --- | --- | --- |
+| 6 | 0.75 | 0.91 | 0.98 | 1.00 | 1.00 |
+| 12 | 0.65 | 0.86 | 0.98 | 1.00 | 1.00 |
+| 24 | 0.55 | 0.80 | 0.96 | 0.998 | 1.00 |
+| 48 | 0.45 | 0.72 | 0.94 | 0.997 | 1.00 |
+
+- **H7a held: circle size decides accuracy, population size and the number of circles do not.**
+  At a fixed circle size, accuracy on 1 utterance moves by at most 0.024 from 96 to 768 people.
+  At a fixed population, going from many circles of 6 to a few circles of 48 takes it from 0.75
+  to 0.45. On 4 utterances the spread across populations is at most 0.010 for circles up to 24;
+  for circles of 48 it drifts down from 0.955 at 96 people to 0.924 at 768, which is more than I
+  predicted. No run lost to an outsider on 4 utterances, so that drift is inside the circle.
+- **H7b held: the cost of a bigger circle is predictable.** Each doubling of the circle costs
+  about 10 points on 1 utterance. Across the 14 cells the prediction is off by 0.012 on average
+  on 1 utterance (at most 0.032) and by 0.008 on 4 utterances (at most 0.021, in the largest
+  cell). The model does slightly better than predicted in large circles.
+- **H7c held in part: 8 utterances are enough for 99% in every cell** (the lowest cell is 0.993),
+  including circles of 48 among 768 people. 4 utterances reach 95% in circles up to 24 but not
+  in circles of 48 (0.92 to 0.955), where I had predicted 0.95. 2 utterances reach 90% only in
+  circles of 6.
+- **H7d held: how much a person has said matters less than how much is heard.** After about 200
+  utterances said per person, accuracy on 4 utterances is 0.95, 0.94, 0.90 and 0.85 for circles
+  of 6 to 48; after 400 it is within 0.03 of its final value everywhere. Accuracy on 1
+  utterance keeps rising to the end.
+- **H7e held: the three-level adapter ties the all-personal one in every cell.** Over 24 paired
+  runs it is +0.003 +- 0.002 on 1 utterance and -0.001 +- 0.002 on 4, with no trend in circle
+  size (+0.003, +0.004, +0.001, +0.002 for circles of 6 to 48) and nothing early in training
+  (0.000 +- 0.002 at round 50). Circles do not help differentiation at any population size,
+  circle size or amount of speech tried here.
+- **H7f held, and my one worry was wrong.** Circles found equal the hidden groups exactly in 50
+  of 52 runs and are off by one in the other two, including the populations with only 2 groups
+  of 48, where I expected the clustering to break.
+
+### Listen until confident
+
+"Lower is better, but it is fine to wait" is a stopping rule: after each utterance, name the
+best candidate if it leads the runner-up by a margin (in nats of log-likelihood), otherwise
+keep listening. Measured for 96 people, with predictions written first (P8):
+
+| People per circle | Margin 4: utterances, accuracy | Margin 6: utterances, accuracy | Predicted for margin 6 | Fixed 4 utterances | Fixed 8 utterances |
+| --- | --- | --- | --- | --- | --- |
+| 6 | 1.9, 0.966 | 2.4, 0.993 | 2.5, 0.996 | 0.983 | 1.00 |
+| 12 | 2.4, 0.971 | 2.9, 0.991 | 3.0, 0.997 | 0.978 | 1.00 |
+| 24 | 2.7, 0.982 | 3.3, 0.996 | 3.5, 0.999 | 0.963 | 0.998 |
+| 48 | 3.1, 0.982 | 3.8, 0.997 | 3.8, 0.999 | 0.955 | 0.998 |
+
+- **Waiting only when it is needed more than halves the speech required.** 99% takes 2.4 to
+  3.8 utterances on average, against 8 with a fixed number. Most people are named after one or
+  two utterances and a few need more.
+- **One margin works for every circle size.** A margin of 6 gives 99.1% to 99.7% in circles of 6
+  to 48; the bigger circle is paid for in utterances (2.4 against 3.8), not in accuracy.
+- **P8 held.** Average utterances were within 0.2 of every prediction. Accuracy came in slightly
+  under the prediction, as expected, by up to 0.035 at the smallest margins.
+- With the true styles in place of the model, the same rule needs 2.2 to 3.2 utterances, so
+  the model costs a quarter to two thirds of an utterance.
+
+### What this adds to the theory
+
+Accuracy is set by two numbers that can be written down before training: how many people
+share a circle, and how much is heard. Population size drops out, so a result at a few
+hundred people carries over to larger populations with circles of the same size. The practical
+rule is to keep listening until the best candidate leads by a fixed margin.
+
 ## What this does not show
 
 - Everything is simulated. The "people" are bigram styles, and conversation length is a clean
@@ -456,5 +548,6 @@ instead of from zero; and groups that differ too much for one network to serve.
     python sweep.py lora lora_follow                                               # round 3, about 20 minutes
     python data_ceiling.py                                                         # what the stored speech allows
     python sweep.py hier --seeds 0 1 2 3 4 5                                       # round 4, about 20 minutes
+    python grid.py && python grid.py --sequential && python analyze_grid.py        # round 5, about 3.5 hours
     python scale.py --configs tuned_pop lora4_pop                                  # about 80 minutes
     python h1_check.py && python figures.py
