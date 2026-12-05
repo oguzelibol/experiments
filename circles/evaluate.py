@@ -96,9 +96,19 @@ class Evaluator:
     def scores(self, P, E):
         """(A, N, U) summed NLL using reader a's weights and every candidate embedding."""
         A, N, U, T = len(self.people), E.shape[0], self.U, self.x.shape[-1]
-        gains = E.repeat_interleave(U, 0)[None]                         # (1, N*U, n_emb)
         out = np.zeros((A, N, U), dtype=np.float32)
         chunk = max(1, int(6e5 // (N * U * T)))   # keeps peak memory near 0.5 GB
+        if "la_tok" in P:
+            # With an adapter the embedding changes the weights, so each (reader, candidate) pair
+            # is its own network copy: reader a's weights with candidate n's adapter folded in.
+            for s in range(0, A, chunk):
+                ids = torch.as_tensor(self.people[s:s + chunk])
+                Pa = {k: v[ids].repeat_interleave(N, 0) for k, v in P.items()}
+                x = self.x[s:s + chunk].repeat_interleave(N, 0)             # (a*N, U, T)
+                S = nll(Pa, x, E.repeat(len(ids), 1)[:, None], per_token=False)
+                out[s:s + chunk] = S.view(len(ids), N, U).numpy()
+            return out
+        gains = E.repeat_interleave(U, 0)[None]                         # (1, N*U, n_emb)
         for s in range(0, A, chunk):
             ids = torch.as_tensor(self.people[s:s + chunk])
             Pa = {k: v[ids] for k, v in P.items()}
