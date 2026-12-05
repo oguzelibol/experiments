@@ -88,3 +88,23 @@ stated (reference: d' 1.01 with circles, 1.06 population-wide):
 - **Embedding learning rate 0.003 / 0.03**: both within 0.1 in d' of 0.01, neither better.
 - **Anchor 20** (population-wide): identification within 0.05 in d'; the stronger spring makes
   hidden groups easier to read from distances (nearest neighbour in the same group more often).
+
+## P4. Scale-up of the two new setups (written before the scale runs)
+
+Chosen after P2 and P3 at 48 people. Both use one population-wide average every round.
+
+- `tuned_pop`: the tuned multipliers with population-wide averaging.
+- `lora4_pop`: a rank-4 adapter as the embedding, anchor 20, clustering threshold 0.8. At 48
+  people this gave d' 1.03, accuracy 0.66 / 0.98 on 1 / 4 utterances and four clean circles.
+
+Predictions for 48 -> 768 people (groups of 12, 2 seeds; each size is also predicted from the
+one before by `scale.py`, in `results/scale_predictions.jsonl`):
+
+- `tuned_pop` tracks the tuned setup at every size: accuracy on 4 utterances within 0.02
+  (0.96 -> 0.94), and the number of circles equals the number of hidden groups.
+- `lora4_pop` stays above the tuned setup at every size on 1 utterance (by 0.05 or more) and on
+  d' (by 0.08 or more), and loses no more than 0.03 on 4 utterances from 48 to 768.
+- Circles from the adapter: the nearest neighbour is in the same hidden group for >= 95% of
+  people at every size. Clustering at threshold 0.8 recovers the hidden groups (purity >= 0.9,
+  circle count within 25% of the group count) up to 192 people; at 384 and 768 I am less sure,
+  because single-linkage clustering starts to chain groups together when there are many groups.

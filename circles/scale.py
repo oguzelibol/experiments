@@ -19,7 +19,11 @@ from run import run
 GROUP = 12
 BASELINE = {}
 TUNED = {}   # filled in from tuned.json
-CONFIGS = {"baseline": BASELINE, "tuned": TUNED}
+TUNED_POP = {"avg_scope": "population"}          # tuned, one mean for the whole population
+# Rank-4 adapter as the embedding, one shared network. Anchor 20 and threshold 0.8 keep the
+# circles readable (see THEORY.md); under population-wide averaging the threshold is a readout only.
+LORA_POP = {"avg_scope": "population", "anchor": 20.0, "circle_threshold": 0.8}
+CONFIGS = {"baseline": BASELINE, "tuned": TUNED, "tuned_pop": TUNED_POP, "lora4_pop": LORA_POP}
 
 
 def job(args):
@@ -41,6 +45,8 @@ if __name__ == "__main__":
     ap.add_argument("--workers", type=int, default=4)
     args = ap.parse_args()
     TUNED.update(json.load(open("tuned.json")))
+    TUNED_POP.update({**TUNED, **TUNED_POP})
+    LORA_POP.update({**TUNED, "emb_sites": "lora4", **LORA_POP})
     os.makedirs("results", exist_ok=True)
     path, ppath = "results/scale.jsonl", "results/scale_predictions.jsonl"
     rows = [json.loads(l) for l in open(path)] if os.path.exists(path) else []
@@ -64,5 +70,5 @@ if __name__ == "__main__":
                 f.write(json.dumps(r) + "\n")
                 f.flush()
                 print("RESULT", r["config"], "n", r["n"], "seed", r["seed"],
-                      {k: round(r[k], 3) for k in ("id1_post", "id4_post", "id12_post", "win_in4_post", "win_out4_post", "purity", "circles")},
+                      {k: round(r[k], 3) for k in ("id1_post", "id4_post", "id12_post", "dprime_post", "win_in4_post", "win_out4_post", "purity", "circles")},
                       f"({r['seconds']}s)", flush=True)
