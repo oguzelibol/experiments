@@ -34,3 +34,8 @@ class BackpropBaseline:
 
     def num_params(self):
         return self.model.num_params()
+
+
+def make_baseline(ctx) -> BackpropBaseline:
+    """Control for the evaluator: the hybrid's starting genome trained by plain backprop."""
+    return BackpropBaseline(seed=ctx.seed, vocab_size=ctx.vocab_size, device=ctx.device)

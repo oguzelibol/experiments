@@ -159,3 +159,8 @@ class HybridEvoLearner:
         }
         self.log.append(rec)
         return rec
+
+
+def make_learner(ctx) -> HybridEvoLearner:
+    """Factory for the sample_efficiency evaluator (ctx is its RunContext)."""
+    return HybridEvoLearner(seed=ctx.seed, vocab_size=ctx.vocab_size, device=ctx.device)

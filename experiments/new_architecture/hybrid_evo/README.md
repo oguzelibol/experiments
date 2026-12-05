@@ -50,3 +50,22 @@ the same budget, multiple seeds, and the shared evaluator.
 - Which hybrid Oguz has in mind (architecture search vs. PBT vs. evolving the learning rule).
 - Crossover between members (blocks with shared ids make this natural).
 - Fitness that rewards learning *speed* (slope of prequential loss) rather than level.
+
+## Evaluator results (Tiny Shakespeare, 2M bytes, seed 0, CPU)
+Run with the shared `sample_efficiency` evaluator (batch 16, seq_len 128):
+```
+python -m sample_efficiency --learner hybrid_evo.learner:make_learner --budget 2000000 \
+    --compare sample_efficiency/results/tinyshakespeare_2M/gpt.json --out hybrid_evo/results/hybrid_2M.json
+python -m sample_efficiency --learner hybrid_evo.baseline:make_baseline --budget 2000000 \
+    --out hybrid_evo/results/backprop_2M.json
+```
+| learner | final bpb | AULC bpb | params | wall |
+|---|---|---|---|---|
+| tinygpt reference (untuned) | 2.681 | 4.905 | 3.26M | 237s |
+| backprop, hybrid's start genome | 2.849 | 4.653 | 182k | 21s |
+| hybrid_evo (pop 6) | **2.456** | **4.373** | 461k | 296s |
+
+Versus tinygpt: ~2.0x geomean data multiplier (it hits 3.0 bpb at 527k tokens vs 980k).
+Single seed and both baselines untuned, so treat as a first signal. Compute: the hybrid
+trains 6 members, ~14x the forward passes of its own start genome but similar wall time to tinygpt.
+See `results/curves.png`.
