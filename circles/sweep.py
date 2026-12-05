@@ -16,6 +16,7 @@ T = {"emb_lr": 0.01, "avg_every": 1}
 
 TA = {**T, "anchor": 1.0, "history_cap": 600}
 TUNED_SET = {**S, **TA}
+ADAPTER = {**TA, "emb_sites": "lora4", "avg_scope": "population", "anchor": 20.0, "circle_threshold": 0.8}
 
 EXPERIMENTS = {
     "baseline": [{}],
@@ -64,6 +65,10 @@ EXPERIMENTS = {
                    + [{**TA, "emb_sites": "lora4", "avg_scope": "population", "rounds": 400, "log_every": 400}]
                    + [{**TA, "emb_sites": "lora4", "emb_lr": e} for e in (0.003, 0.03)]
                    + [{**TA, "emb_sites": "lora4", "avg_scope": "population", "anchor": 20.0}],
+    # P5 (PREDICTIONS.md): a three-level adapter. Some rank components are personal, some are
+    # shared by the circle (averaged inside it), and the network is shared by everyone.
+    "hier": [{**ADAPTER, "emb_sites": f"lora{p + c}", "circle_rank": c} for p, c in ((2, 2), (4, 4), (4, 2), (2, 0), (8, 0), (4, 0))]
+            + [{**ADAPTER, "emb_sites": f"lora{4 + c}", "circle_rank": c, "history_cap": 150} for c in (0, 4)],
     # H5 data
     "data": [{"history_cap": h, "emb_sites": s} for s in ("layers", "layers+gi+gh") for h in (75, 150, 600)],
 }

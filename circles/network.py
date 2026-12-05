@@ -13,13 +13,15 @@ Each round:
      new and the old embedding is a loss that is backpropagated into the network.
   5. Every `avg_every` rounds: re-form circles by clustering embeddings, average network
      weights within each circle, then circle leaders average across circles and pass the
-     result back (hierarchical averaging). Embeddings are never averaged.
+     result back (hierarchical averaging). Embeddings are never averaged, except that with
+     `circle_rank` > 0 that many rank components of the adapter are averaged inside each
+     circle: a three-level model, personal / circle / population.
 """
 from dataclasses import dataclass
 import numpy as np
 import torch
 
-from model import init_params, nll, init_emb, parse_sites
+from model import init_params, nll, init_emb, parse_sites, circle_mask
 
 
 @dataclass
@@ -59,6 +61,7 @@ class Config:
     averaging: bool = True
     avg_every: int = 10
     avg_scope: str = "circles"      # "circles": hierarchical (inside circles, then across); "population": one mean for everyone
+    circle_rank: int = 0            # this many rank components of the adapter are shared by a circle; the rest stay personal
     circle_threshold: float = 0.6   # in units of the median embedding distance
     inner_mix: float = 1.0          # 1.0 = full average inside a circle
     outer_mix: float = 0.5          # everyone moves this far toward the cross-circle leader mean
@@ -126,6 +129,17 @@ def average_params(P, E, labels, cfg):
             p.lerp_(p[leaders].mean(0, keepdim=True).expand_as(p), cfg.outer_mix)
 
 
+@torch.no_grad()
+def average_circle_part(E, labels, mask):
+    """Three-level adapter, in place: the masked part of every embedding becomes its circle's
+    mean, so circle members share it. The unmasked part stays personal."""
+    lab = torch.as_tensor(labels)
+    C = int(lab.max()) + 1
+    part = E[:, mask]
+    mean = torch.zeros(C, part.shape[1]).index_add_(0, lab, part) / torch.bincount(lab, minlength=C).float()[:, None]
+    E[:, mask] = mean[lab]
+
+
 class MaskedAdam:
     """Adam over stacked per-person tensors that only advances the people who train this step."""
 
@@ -158,6 +172,7 @@ class CirclesNetwork:
         self.gen = torch.Generator().manual_seed(cfg.seed + 2000)
         self.P = init_params(N, cfg.vocab, cfg.d, cfg.n_layers, cfg.seed, parse_sites(cfg.emb_sites)[1])  # everyone's network
         self.E = init_emb(N, cfg.d, cfg.n_layers, cfg.emb_sites, cfg.vocab)   # everyone's embedding
+        self.cmask = circle_mask(cfg.d, cfg.n_layers, cfg.emb_sites, cfg.vocab, cfg.circle_rank) if cfg.circle_rank else None
         lrs = {k: cfg.lr for k in self.P}
         lrs["E"] = cfg.emb_lr
         self.opt = MaskedAdam({**self.P, "E": self.E}, lrs)
@@ -251,6 +266,8 @@ class CirclesNetwork:
     def average(self):
         self.labels = form_circles(self.E, self.cfg.circle_threshold)
         average_params(self.P, self.E, self.labels, self.cfg)
+        if self.cmask is not None:
+            average_circle_part(self.E, self.labels, self.cmask)
 
     # ---- run log -----------------------------------------------------------
     def train_stats(self):

@@ -108,3 +108,46 @@ one before by `scale.py`, in `results/scale_predictions.jsonl`):
   people at every size. Clustering at threshold 0.8 recovers the hidden groups (purity >= 0.9,
   circle count within 25% of the group count) up to 192 people; at 384 and 768 I am less sure,
   because single-linkage clustering starts to chain groups together when there are many groups.
+
+## P5. A three-level adapter: personal, circle, population (written before the runs)
+
+Oguz, 2026-12-05: if population-wide averaging is best, do circles matter at all? His
+hypothesis is that circles let us differentiate people better. Proposal: half of the adapter
+personal, half shared by the circle, the rest of the network shared by everyone.
+
+Setup. `circle_rank = c`: the last c rank components of everyone's adapter are averaged inside
+their circle at every averaging step, so circle members share them; the other components stay
+personal; the network and the shared half of the adapter are population-wide. The embedding is
+still the whole adapter, so matching, the spring and circle formation are unchanged. "p + c"
+below means p personal and c circle components. Everything else is `tuned_adapter.json`.
+
+What I knew: a 60-round smoke test of 2 + 2 ran without errors and its circles settled on the 4
+hidden groups by round 60. References at 48 people: 4 + 0 gives d' 1.03 and 0.66 / 0.98 on 1 / 4
+utterances.
+
+- **2 + 2 against 4 + 0** (Oguz's proposal, same total size): a tie, within 0.04 in d'. The
+  hard impostors are in a person's own circle, and inside a circle the shared part cancels, so
+  only the 2 personal components separate them. Against that, those components no longer have
+  to carry the group's style.
+- **2 + 2 against 2 + 0**: better by 0.03 or more in d', because the circle part takes over the
+  group's style and is estimated from 12 people's speech instead of one.
+- **4 + 4 against 4 + 0**: a small gain, +0.02 to +0.06 in d', for the same reason. **Against
+  8 + 0**: better, because 8 personal components overfit (efficiency above 1) and 4 + 4 should not.
+- **4 + 2**: between 4 + 0 and 4 + 4.
+- **Circles** match the 4 hidden groups in every p + c run and stay stable, because sharing a
+  part of the embedding pulls members together.
+- So my expectation is that circles help differentiation a little through less noise, not a
+  lot: within a circle the personal part still does all the work.
+
+## P6. Is the circle part's gain real, and is it larger when speech is scarce? (written after P5's first 10 runs)
+
+First result of P5 (2 seeds): 4 + 4 and 4 + 2 give d' 1.06 against 1.03 for 4 + 0, with no gain
+in accuracy on 1 utterance. A 0.03 difference cannot be told from noise with 2 seeds, so every
+setting is rerun with 4 more seeds (6 in total), and 4 + 0 is added to the same sweep.
+
+- **With 6 seeds** the d' gain of 4 + 4 over 4 + 0 stays between 0 and +0.05, and accuracy on 1
+  utterance stays within 0.01. That is: sharing part of the adapter inside a circle does not
+  hurt, and helps differentiation only marginally when each person has 600 utterances.
+- **With only 150 utterances stored per person**, the circle part should matter more, because it
+  is estimated from the whole circle's speech while the personal part has a quarter of the
+  data: 4 + 4 beats 4 + 0 by 0.05 or more in d'.

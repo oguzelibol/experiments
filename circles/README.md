@@ -68,6 +68,10 @@ round. It finds the right person from a single utterance 66% of the time among 4
 ten times less often, its circles match the hidden groups exactly at every size, and its
 agents' own speech matches their person more than half the time at every size.
 
+Circles themselves do not help tell people apart in this simulation: a three-level adapter
+(`circle_rank`: part personal, part shared by the circle, network shared by everyone) scores
+the same as an all-personal one. See "Round 4" in `THEORY.md`.
+
 The first version of this prototype (one network object per person, results in the history of
 this folder) was replaced by a vectorised simulator that produces the same qualitative behaviour
 and runs populations of several hundred people.

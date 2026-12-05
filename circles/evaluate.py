@@ -18,7 +18,7 @@ import numpy as np
 import torch
 
 from model import nll, generate
-from network import pairwise_dist, form_circles, average_params
+from network import pairwise_dist, form_circles, average_params, average_circle_part
 
 
 def ndtr(x):
@@ -124,8 +124,12 @@ class Evaluator:
         labels = form_circles(net.E, net.cfg.circle_threshold)
         P_post = {k: v.clone() for k, v in net.P.items()}
         average_params(P_post, net.E, labels, net.cfg)
-        for name, P in (("post", P_post), ("pre", net.P)):
-            S = self.scores(P, net.E)
+        E_post = net.E
+        if getattr(net, "cmask", None) is not None:      # circle members share the circle part
+            E_post = net.E.clone()
+            average_circle_part(E_post, labels, net.cmask)
+        for name, P, E in (("post", P_post, E_post), ("pre", net.P, net.E)):
+            S = self.scores(P, E)
             st, mu = ident_stats(S, people, pop.groups, self.Ks)
             for k, v in st.items():
                 m[f"{k}_{name}"] = v
@@ -161,7 +165,7 @@ class Evaluator:
         # AI-to-AI fidelity: when people are offline their agents talk. Is an agent's own speech
         # most typical of its own person (or at least its group) among all real people?
         ids = torch.as_tensor(people)
-        gens = generate({k: v[ids] for k, v in P_post.items()}, net.E[ids], self.n_gen).numpy()
+        gens = generate({k: v[ids] for k, v in P_post.items()}, E_post[ids], self.n_gen).numpy()
         gens = gens.reshape(A * self.n_gen, -1)
         best = pop.loglik_all(gens).argmax(0).reshape(A, self.n_gen)
         m["ai_person"] = float((best == people[:, None]).mean())

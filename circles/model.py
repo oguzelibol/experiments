@@ -76,6 +76,21 @@ def init_emb(n_people, d, n_layers, sites="layers", vocab=32):
     return E
 
 
+def circle_mask(d, n_layers, sites, vocab, circle_rank):
+    """Which entries of the embedding belong to the circle: the last `circle_rank` rank
+    components of every adapter matrix. The rest of the embedding is personal."""
+    n_gain, rank = parse_sites(sites)
+    assert 0 < circle_rank <= rank, "circle_rank needs an adapter of at least that rank"
+    n = emb_size(d, n_layers, sites, vocab)
+    parts = []
+    for name in lora_names(n_layers):
+        m = torch.zeros(lora_rows(name, d, vocab), rank, dtype=torch.bool)
+        m[:, rank - circle_rank:] = True
+        parts.append(m.flatten())
+    lora = torch.cat(parts)
+    return torch.cat([torch.zeros(n - len(lora), dtype=torch.bool), lora])
+
+
 def split_emb(g, P):
     """g: (A, B, n_emb) -> layer gains (A,B,L+1,d), gi gains (A,B,L,3,d), gh gains, and the
     person's adapter halves {name: (A, B, rows, rank)}. Parts that are not in use are None.
