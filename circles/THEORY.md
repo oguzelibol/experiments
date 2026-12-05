@@ -14,7 +14,9 @@ setting and for each larger population were written before those runs (`PREDICTI
 | Right person from 12 utterances | 0.83 | 1.00 | 1.00 |
 
 48 people in 4 hidden groups, mean of 2 seeds. "Best possible" scores the same utterances with
-the true hidden styles, which no learner can beat. SCALE_SUMMARY
+the true hidden styles, which no learner can beat. The tuned result holds as the
+population grows to 768 people in 64 groups: 0.94 to 0.96 on 4 utterances at every size, against
+0.54 to 0.60 for the defaults.
 
 ![What each lever does](figures/levers.png)
 
@@ -141,7 +143,47 @@ earlier results stay reproducible.
 
 ## Scaling up
 
-SCALE_SECTION
+The population was doubled four times, from 48 to 768 people, keeping groups of 12 (so 4 to 64
+hidden groups). Before each size was run, its accuracy was predicted from the run at half the
+size: a person must still beat the impostors in their own group (unchanged), and must beat
+proportionally more outsiders.
+
+| People | Groups | Tuned, 4 utterances | Predicted | Default, 4 utterances | Predicted | Circles found (tuned) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 48 | 4 | 0.96 | | 0.59 | | 4 to 5 |
+| 96 | 8 | 0.94 | 0.96 | 0.55 | 0.57 | 8 |
+| 192 | 16 | 0.96 | 0.94 | 0.60 | 0.54 | 16 |
+| 384 | 32 | 0.95 | 0.96 | 0.56 | 0.57 | 32 |
+| 768 | 64 | 0.94 | 0.95 | 0.54 | 0.51 | 64 to 66 |
+
+Mean of 2 seeds; identification is tested on 48 randomly chosen people against all candidates.
+
+![Accuracy as the population grows](figures/scale.png)
+
+- **H6a held.** Beating everyone in your own group stays constant with size (tuned: 0.94 to 0.96),
+  and so does the nearest-impostor d' (0.89 to 0.93). Identification is a within-circle problem.
+- **H6b held for the tuned system and for 4 or 12 utterances.** Every tuned prediction was within
+  0.02 of the measurement, and the default-settings predictions within 0.07. It failed for the
+  default settings at 1 utterance, where the formula predicted 0.08 at 768 people and the
+  measurement was 0.16: losses to outsiders are concentrated in the same weak people, not
+  independent, so the formula is too pessimistic when outsiders matter.
+- **H6c held.** Every circle contained people from a single hidden group at every size (purity
+  1.00), and the number of circles matched the number of groups to within 2.
+- **The tuned system never lost to an outsider** at any size on 4 utterances. The default system
+  increasingly does (beating all outsiders falls from 0.98 at 48 people to 0.87 at 768).
+- With 1 utterance the tuned system finds the right person 0.55 to 0.58 of the time at every
+  size, against a ceiling of 0.76.
+
+The two main levers were also re-tested on their own at 192 people. Averaging every round with a
+slow embedding scored 0.85 (0.86 at 48 people), and the bigger embedding scored 0.71 (0.78 at 48
+people), against 0.60 for the defaults and 0.96 for the tuned combination. Both still work at
+four times the population, in the same order, with the embedding-size gain somewhat smaller.
+
+One number does fall with size: how often an agent speaking on its own produces speech that is
+most typical of its own person out of everyone (tuned: 0.31 at 48 people, 0.15 at 768). That
+test is a single generated utterance judged against a growing number of candidates, so it gets
+harder by construction, but it shows that generating in someone's style is further from solved
+than recognising them.
 
 ## What this does not show
 

@@ -52,8 +52,8 @@ over both the network and the embedding, so the embedding shift is backpropagate
 ## Results
 
 See `THEORY.md`. In short: with tuned settings the right person is found from 4 short utterances
-96% of the time among 48 people (59% with the defaults, 99.7% is the best possible), and the
-result holds as the population grows. The three things that matter are how often weights are
+96% of the time among 48 people (59% with the defaults, 99.7% is the best possible), and 94% of
+the time among 768 people. The three things that matter are how often weights are
 averaged, how many places in the network the embedding acts on, and keeping the embedding's
 updates small. The push/pull settings decide whether circles form but barely affect identification.
 
