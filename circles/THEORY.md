@@ -18,6 +18,10 @@ the true hidden styles, which no learner can beat. The tuned result holds as the
 population grows to 768 people in 64 groups: 0.94 to 0.96 on 4 utterances at every size, against
 0.54 to 0.60 for the defaults.
 
+**Update (round 3).** Using a LoRA adapter as the person embedding, with one identical network
+for everyone, does better still: 0.66 on 1 utterance and 0.98 on 4 at 48 people, and 0.64 and
+0.97 at 768. See "Round 3" below; the settings are in `tuned_adapter.json`.
+
 ![What each lever does](figures/levers.png)
 
 ## The test
@@ -185,6 +189,169 @@ test is a single generated utterance judged against a growing number of candidat
 harder by construction, but it shows that generating in someone's style is further from solved
 than recognising them.
 
+## Round 3: an adapter as the embedding, and one network for everyone
+
+Three questions from Oguz: does averaging over the whole population work as well as averaging
+inside circles; what else could make the embedding more expressive; and would a LoRA adapter as
+the embedding, with one identical network for everyone, be the best setup? Predictions P2 to P4
+in `PREDICTIONS.md` were written before the runs.
+
+**The setup.** With `emb_sites = "lora4"` every weight matrix W of the network becomes
+W + B_p A. A is shared: it is part of the network, trained and averaged like every other weight.
+B_p belongs to person p, starts at zero, and *is* the person's embedding: matching, the spring
+and identification all use the flattened B_p (640 values per rank). An adapter is a product of
+two matrices and the same adapter can be written with many different numbers, so two people's
+adapters are only comparable because they share A. With `avg_scope = "population"` every
+averaging step sets everyone's weights to the population mean, so there is one network.
+
+### What it does at 48 people
+
+| Embedding | Averaging | 1 utterance | 4 utterances | d' | AI speech matches its person |
+| --- | --- | --- | --- | --- | --- |
+| 720 multipliers (tuned) | circles | 0.58 | 0.96 | 0.91 | 0.31 |
+| 720 multipliers | whole population | 0.59 | 0.97 | 0.94 | 0.34 |
+| Adapter, rank 1 (640 values) | circles | 0.62 | 0.96 | 0.97 | 0.42 |
+| Adapter, rank 2 | circles | 0.63 | 0.97 | 0.96 | 0.54 |
+| Adapter, rank 4 | circles | 0.65 | 0.97 | 1.01 | 0.60 |
+| Adapter, rank 8 | circles | 0.64 | 0.96 | 1.00 | 0.64 |
+| Adapter, rank 16 (10,240 values) | circles | 0.61 | 0.96 | 0.96 | 0.72 |
+| Adapter, rank 4 | whole population | 0.65 | 0.97 | 1.06 | 0.60 |
+| Adapter, rank 4, strong spring (`anchor` 20) | whole population | 0.66 | 0.98 | 1.03 | 0.54 |
+| Best possible from 600 utterances | | 0.71 | 0.99 | 1.15 | |
+| Best possible (true styles) | | 0.76 | 0.998 | 1.26 | |
+
+Mean of 2 seeds. Accuracy on 4 utterances is close to its ceiling for every row, so it no
+longer separates the setups; 1 utterance and d' do.
+
+![Adapter against multipliers](figures/adapter.png)
+
+- **Population-wide averaging ties circle-level averaging**, for multipliers and for adapters.
+  One shared network is also simpler. (At 768 people the multipliers do 2 points worse with it;
+  see the scale-up below.)
+- **An adapter beats multipliers at every rank.** Rank 1 has fewer values than the tuned
+  multipliers (640 against 720) and still separates people better. What matters is what the
+  embedding can express, not how many numbers it has: a multiplier rescales what the network
+  already computes, an adapter adds new directions to it.
+- **Rank barely matters, and too much rank hurts.** The share of the true difference between
+  two people that the model captures rises with rank: 0.70, 0.85, 0.99, 1.10, 1.19 for ranks 1
+  to 16 (the multipliers reach 0.58). Above 1 the model exaggerates differences it has seen in a
+  person's history, which is the noise leak, and d' turns down. Rank 4 to 8 is the best trade.
+- **Adding multipliers to an adapter does not help** (d' 0.97 at ranks 4 and 8, against 1.01
+  and 1.00 for the adapter alone).
+- **The adapter tolerates rare averaging.** Averaging every 10 rounds costs 1 point on 4
+  utterances and 3 points on 1 utterance (d' unchanged at 1.02), where 144 multipliers with the
+  same slow embedding fell from 0.86 to 0.68 on 4 utterances. Even with every default setting
+  left untuned, a rank-4 adapter scores 0.95 on 4 utterances, where the default multipliers
+  score 0.59. Averaging every 50 rounds does cost (0.82), and never
+  averaging still fails (0.59): sharing weights remains necessary, just far less often.
+- **Agents sound more like their person.** An agent's own generated utterance is most typical
+  of its own person 0.60 of the time at rank 4 and 0.72 at rank 16, against 0.31 for multipliers.
+- **Training longer does not help.** 400 rounds in place of 200 gives d' 1.04. The remaining
+  gap is not an unfinished network.
+
+### What limits identification now
+
+"Best possible" has so far meant scoring with the true hidden styles. A learner never has
+those; it has the speech it stored. `data_ceiling.py` fits each person's bigram table directly
+from n utterances and runs the same test:
+
+| Utterances stored per person | 1 utterance | 4 utterances | d' |
+| --- | --- | --- | --- |
+| 150 | 0.66 | 0.98 | 1.02 |
+| 300 | 0.69 | 0.98 | 1.09 |
+| 600 (what the system keeps) | 0.71 | 0.99 | 1.15 |
+| 2,400 | 0.73 | 0.997 | 1.21 |
+| True styles | 0.76 | 0.998 | 1.26 |
+
+So about a third of the tuned multipliers' gap to the ceiling (0.91 against 1.26) was never
+reachable with 600 utterances. The adapter closes roughly another third. What is left, 1.03 to
+1.06 against 1.15, means the adapter uses its 600 utterances about as well as direct counting
+uses 150.
+
+### Circles from an adapter
+
+With the clustering threshold used so far (0.6 of the median distance) adapter embeddings put
+every person in a circle of their own. The group structure is still there: every person's
+nearest embedding is in their own hidden group. But an adapter has many more values that carry
+individual detail, so people in the same group sit at 0.77 of the distance between groups,
+where the multipliers gave 0.59. Two changes restore clean circles at no cost in
+identification: a threshold of 0.8, and a stronger hold on the spring target (`anchor` 20),
+which brings the ratio back to 0.62. With multipliers a strong hold cost accuracy (H4b); with
+an adapter it does not (d' 1.03 against 1.06). Under population-wide averaging circles no
+longer decide who shares weights, so the threshold only affects what is reported.
+
+### What changes in the theory
+
+- *Capacity* is about what the embedding can express, not its size. Statement 3 said "as many
+  multiplicative sites as possible"; an adapter of rank 1 beats all of them.
+- *Drift* is a race between the embedding and the private weights for the same information. A
+  multiplier embedding learns slowly and loses the race unless the weights are averaged every
+  round. An adapter learns fast (d' 0.69 after 20 rounds, where the multipliers were at 0.38)
+  and wins it even with averaging every 10 rounds. The 0.005 drift limit was a property of
+  multipliers, not a constant.
+- *Noise* now shows up as too much rank and as an embedding learning rate that is too high
+  (0.03 gives d' 0.97, 0.01 gives 1.01, 0.003 gives 1.05).
+- *Data* is a fourth limit: the speech stored per person caps d' at 1.15 here.
+- Statement 4 stands, with one change: with an adapter the spring can be made strong without
+  hurting identification, and it has to be, for circles to stay readable.
+
+### Predictions and outcomes
+
+| Prediction (P2 to P4, written beforehand) | Outcome | Verdict |
+| --- | --- | --- |
+| Population-wide averaging ties circles for multipliers: accuracy within 0.02, d' 0.90 to 0.97 | 0.97 against 0.96, d' 0.94 | Held |
+| Adapter d' rises with rank through 8; rank 1 below the multipliers, rank 4 about 1.0, ranks 8 to 16 at 1.05 to 1.15; 16 flat or down | 0.97, 0.96, 1.01, 1.00, 0.96 for ranks 1 to 16 | Partly: rank 4 and the downturn at 16 held; rank 1 already beat the multipliers, and nothing reached 1.05 with circle averaging |
+| Best rank scores >= 0.98 on 4 utterances and >= 0.65 on 1 | 0.97 to 0.98 and 0.65 to 0.66 | Borderline |
+| Adapter plus multipliers within 0.03 in d' of the adapter alone | 0.04 lower at rank 4, 0.03 lower at rank 8 | Held at rank 8, just missed at rank 4; adding multipliers never helps |
+| Adapter with population-wide averaging ties circles | 0.97 against 0.97 at rank 4, 0.97 against 0.96 at rank 8 | Held |
+| A rank-4 adapter with default timing loses most of its gain (d' below 0.6) | d' 0.92 | Wrong. Led to the "race" reading of drift |
+| Circles stay clean up to rank 4, fragment from rank 8 | Fragment from rank 2 (8 circles at rank 1) | Wrong on where; fixed by threshold and anchor |
+| Averaging every 10 rounds keeps d' >= 0.9; every 50 stays above 0.7 | 1.02 and 0.68 | Held at 10, just missed at 50 |
+| No averaging drops accuracy below 0.85 | 0.59 | Held |
+| 400 rounds raise d' to >= 1.10 | 1.04 | Wrong |
+| Embedding learning rates 0.003 and 0.03 are within 0.1 in d' of 0.01, neither better | 1.05 and 0.97 against 1.01 | Held on size; 0.003 is slightly better, within seed noise |
+| Anchor 20 keeps d' within 0.05 and makes groups easier to read from distances | d' 1.03 against 1.06; 13 circles in place of 48 at threshold 0.6, 4 at 0.7 | Held |
+
+### Scaling up
+
+Two setups were grown from 48 to 768 people with the same protocol as before, each size
+predicted from the one at half the size before it ran: the tuned multipliers with
+population-wide averaging, and the adapter setup (`tuned_adapter.json`: rank 4, one shared
+network, `anchor` 20, clustering threshold 0.8).
+
+| People | Groups | Multipliers, circles: 1 / 4 utt. | Multipliers, one network: 1 / 4 utt. | Adapter, one network: 1 / 4 utt. | Adapter predicted | Adapter circles | AI speech matches its person: multipliers / adapter |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 48 | 4 | 0.58 / 0.96 | 0.59 / 0.97 | 0.66 / 0.98 | | 4 | 0.31 / 0.54 |
+| 96 | 8 | 0.58 / 0.94 | 0.58 / 0.95 | 0.66 / 0.97 | 0.66 / 0.98 | 8 | 0.29 / 0.57 |
+| 192 | 16 | 0.56 / 0.96 | 0.57 / 0.94 | 0.64 / 0.98 | 0.65 / 0.97 | 16 | 0.27 / 0.57 |
+| 384 | 32 | 0.57 / 0.95 | 0.57 / 0.95 | 0.64 / 0.97 | 0.64 / 0.98 | 32 | 0.19 / 0.56 |
+| 768 | 64 | 0.55 / 0.94 | 0.53 / 0.92 | 0.64 / 0.97 | 0.63 / 0.97 | 64 | 0.15 / 0.54 |
+
+![The adapter at scale](figures/scale_adapter.png)
+
+- **The adapter keeps its lead at every size**: 7 to 9 points on 1 utterance, 1 to 3 points on
+  4 utterances, and d' between 1.02 and 1.08 against 0.89 to 0.93. From 48 to 768 people it
+  loses 2 points on 1 utterance and 1 point on 4.
+- **Every adapter prediction was within 0.013.** It never lost to an outsider on 4 utterances.
+- **Circles from the adapter matched the hidden groups exactly at every size** (4, 8, 16, 32, 64
+  circles, each holding people from a single group), and every person's nearest embedding was in
+  their own group. I had expected clustering to start chaining groups together at 384 and 768;
+  it did not.
+- **Agents keep sounding like their person as the population grows.** With multipliers, how
+  often an agent's own utterance is most typical of its own person fell from 0.31 to 0.15. With
+  the adapter it stays between 0.54 and 0.57.
+- **Population-wide averaging with multipliers tracks circle averaging up to 384 people** (within
+  0.02 on 1 and 4 utterances, and within 2 circles of the group count). At 768 it is 2 points
+  lower on 1 utterance, 1.5 on 4, and finds 77 circles for 64 groups. That is at the edge of what
+  two seeds can resolve, but it is the one place where circle-level averaging may be doing
+  something useful for multipliers.
+
+| Prediction (P4) | Outcome | Verdict |
+| --- | --- | --- |
+| Multipliers with one network stay within 0.02 of circle averaging on 4 utterances, with circles equal to groups | Between 0.005 higher and 0.022 lower (0.015 lower at 768); circles within 2 of the groups to 384, 77 for 64 at 768 | Held on accuracy to within rounding, missed on circles at 768 |
+| Adapter stays >= 0.05 above the tuned setup on 1 utterance and >= 0.08 on d', and loses <= 0.03 on 4 utterances from 48 to 768 | +0.07 to +0.09 and +0.10 to +0.16; loses 0.01 | Held |
+| Nearest neighbour in the same group for >= 95% of people; clustering recovers groups to 192, uncertain beyond | 100% at every size; exact recovery at every size | Held, and better than expected at 384 and 768 |
+
 ## What this does not show
 
 - Everything is simulated. The "people" are bigram styles, and conversation length is a clean
@@ -192,11 +359,17 @@ than recognising them.
 - The model is tiny. The capacity result says the embedding should act at many sites, but how
   that carries over to a large pretrained model is untested.
 - Two seeds per setting. Differences under 0.03 should be read as ties.
-- The ceiling is not reached: the tuned system uses about half of the identity information in
-  each utterance ((0.91 / 1.25)^2), so it needs about twice the speech a perfect observer would.
+- The ceiling is not reached: the tuned multipliers use about half of the identity information
+  in each utterance ((0.91 / 1.26)^2) and the adapter about two thirds ((1.04 / 1.26)^2). Against
+  what 600 stored utterances allow (d' 1.15), the adapter is at about 80%.
 - Circles did not improve identification here. Their value would have to come from something
   this test does not measure, such as privacy, communication cost, or better models for
-  dissimilar groups.
+  dissimilar groups. With one shared network they are a readout of who is similar, not a
+  mechanism.
+- The best adapter rank depends on how people differ. Here each person is a full-rank change to
+  a 32 x 32 table and 600 utterances are stored, and rank 4 to 8 is best. Real people and a
+  large pretrained model will have a different optimum, to be found the same way: raise the
+  rank until separability stops rising.
 
 ## Reproduce
 
@@ -205,4 +378,8 @@ than recognising them.
     python sweep.py baseline capacity timescale spring data drift combo refine   # about 1 hour on 4 cores
     python scale.py --sizes 48 96 192 384 768                                      # about 1 hour
     python sweep.py levers192
+    python run.py --adapter                                                        # adapter embedding, one shared network
+    python sweep.py lora lora_follow                                               # round 3, about 20 minutes
+    python data_ceiling.py                                                         # what the stored speech allows
+    python scale.py --configs tuned_pop lora4_pop                                  # about 80 minutes
     python h1_check.py && python figures.py

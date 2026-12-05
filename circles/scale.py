@@ -22,7 +22,7 @@ TUNED = {}   # filled in from tuned.json
 TUNED_POP = {"avg_scope": "population"}          # tuned, one mean for the whole population
 # Rank-4 adapter as the embedding, one shared network. Anchor 20 and threshold 0.8 keep the
 # circles readable (see THEORY.md); under population-wide averaging the threshold is a readout only.
-LORA_POP = {"avg_scope": "population", "anchor": 20.0, "circle_threshold": 0.8}
+LORA_POP = {}   # filled in from tuned_adapter.json
 CONFIGS = {"baseline": BASELINE, "tuned": TUNED, "tuned_pop": TUNED_POP, "lora4_pop": LORA_POP}
 
 
@@ -46,7 +46,7 @@ if __name__ == "__main__":
     args = ap.parse_args()
     TUNED.update(json.load(open("tuned.json")))
     TUNED_POP.update({**TUNED, **TUNED_POP})
-    LORA_POP.update({**TUNED, "emb_sites": "lora4", **LORA_POP})
+    LORA_POP.update(json.load(open("tuned_adapter.json")))
     os.makedirs("results", exist_ok=True)
     path, ppath = "results/scale.jsonl", "results/scale_predictions.jsonl"
     rows = [json.loads(l) for l in open(path)] if os.path.exists(path) else []

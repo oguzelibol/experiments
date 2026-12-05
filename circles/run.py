@@ -2,6 +2,7 @@
 
     python run.py                                   # full system
     python run.py --tuned                           # tuned settings (see THEORY.md)
+    python run.py --adapter                         # LoRA adapter as the embedding, one shared network
     python run.py --variant no_social               # ablation
     python run.py --set good_seconds=20 k_push=2    # override any Config field
     python run.py --tuned --name tuned --note "tuned settings" --set log_every=10
@@ -72,6 +73,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", choices=VARIANTS, default="full")
     ap.add_argument("--tuned", action="store_true", help="start from the tuned settings in tuned.json")
+    ap.add_argument("--adapter", action="store_true", help="start from tuned_adapter.json: adapter embedding, one shared network")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", default=None, help="final result file (default results.json, or none with --name)")
@@ -79,8 +81,9 @@ if __name__ == "__main__":
     ap.add_argument("--note", default="", help="free-text note shown on the dashboard")
     args = ap.parse_args()
     over = dict(VARIANTS[args.variant])
-    if args.tuned:
-        over.update(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tuned.json"))))
+    for flag, name in ((args.tuned, "tuned.json"), (args.adapter, "tuned_adapter.json")):
+        if flag:
+            over.update(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name))))
     over.update(kv.split("=") for kv in args.set)
     live = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs", f"{args.name}.json") if args.name else None
     res = run(over, verbose=True, threads=args.threads, live_path=live, name=args.name, note=args.note)
