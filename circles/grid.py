@@ -55,6 +55,18 @@ def predict(n, size, seeds, f=F):
     return out
 
 
+def predict_sequential(n, size, seeds, f=F):
+    out = {"n": n, "size": size, "f": f}
+    stats = []
+    for seed in seeds:
+        pop = Population(n, n // size, seed=seed)
+        ev = Evaluator(pop, **EVAL)
+        st, _ = ident_stats(shrunk(true_scores(pop, ev), ev.people, f), ev.people, pop.groups, EVAL["Ks"])
+        stats.append({k: v for k, v in st.items() if k.startswith("seq")})
+    out.update({k: float(np.mean([s[k] for s in stats])) for k in stats[0]})
+    return out
+
+
 def fit_f():
     """F on the reference only: 48 people in 4 groups, where the 4+0 adapter measured d' 1.065."""
     for f in (0.75, 0.8, 0.85, 0.9, 0.95):
@@ -80,6 +92,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--predict", action="store_true")
     ap.add_argument("--fit", action="store_true")
+    ap.add_argument("--sequential", action="store_true", help="listen-until-confident test: 96 people, every circle size, 4+0")
     ap.add_argument("--seeds", nargs="+", type=int, default=[0, 1])
     ap.add_argument("--workers", type=int, default=4)
     args = ap.parse_args()
@@ -87,6 +100,27 @@ if __name__ == "__main__":
         fit_f()
         raise SystemExit
     os.makedirs("results", exist_ok=True)
+    if args.sequential:
+        path, ppath = "results/sequential.jsonl", "results/sequential_predictions.jsonl"
+        cells = [(96, s) for s in (6, 12, 24, 48)]
+        if not os.path.exists(ppath):
+            with open(ppath, "w") as f:
+                for n, s in cells:
+                    p = predict_sequential(n, s, args.seeds)
+                    f.write(json.dumps(p) + "\n")
+                    print("PREDICT", {k: round(v, 3) if isinstance(v, float) else v for k, v in p.items() if "undecided" not in k}, flush=True)
+        if args.predict:
+            raise SystemExit
+        done = {(r["n"], r["size"], r["seed"]) for r in map(json.loads, open(path))} if os.path.exists(path) else set()
+        jobs = [("4+0", n, s, seed) for n, s in cells for seed in args.seeds if (n, s, seed) not in done]
+        with Pool(args.workers) as pool, open(path, "a") as f:
+            for r in pool.imap(job, jobs, chunksize=1):
+                r["exp"] = "sequential"
+                f.write(json.dumps(r) + "\n")
+                f.flush()
+                print("RESULT n", r["n"], "size", r["size"], "seed", r["seed"],
+                      {k: round(v, 3) for k, v in r.items() if k.startswith("seq") and k.endswith("_post") and "undecided" not in k}, flush=True)
+        raise SystemExit
     path, ppath = "results/grid.jsonl", "results/grid_predictions.jsonl"
     if not os.path.exists(ppath):
         with open(ppath, "w") as f:

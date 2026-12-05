@@ -189,3 +189,21 @@ by one factor (0.85) fitted only on the 48-person, 4-group reference. On the ref
   With 2 groups of 48 I expect trouble: half of all pairs are then inside a group, the median
   distance that the clustering threshold is scaled by drops, and groups may break up. If the
   circles break, the 4 + 4 setup loses its circle part there.
+
+## P8. Listen until confident (written before its runs; the grid at 96 to 384 people was finished)
+
+"Lower is better, but it is fine to wait for more data" describes a stopping rule, not a fixed
+number of utterances: after each utterance, name the best candidate if it leads the runner-up
+by a margin (in nats of log-likelihood), otherwise keep listening. `evaluate.sequential`
+measures this; `grid.py --sequential` runs it for 96 people in circles of 6, 12, 24 and 48. The
+per-cell predictions (same shrunken-true-styles model as P7) are in
+`results/sequential_predictions.jsonl`.
+
+- With a margin of 6 the right person is named at least 99% of the time in every circle size,
+  after 2.5, 3.0, 3.5 and 3.8 utterances on average for circles of 6, 12, 24 and 48. A fixed
+  number of utterances needs 8 for the same accuracy.
+- With a margin of 4: about 98%, after 2.1 to 3.2 utterances.
+- Each cell's average number of utterances lands within 0.5 of its prediction, and its
+  accuracy within 0.02. The model's log-likelihoods are not perfectly calibrated (an adapter of
+  rank 4 exaggerates differences slightly), so I expect the measured accuracy at a given
+  margin to come in a little under the prediction.

@@ -40,6 +40,34 @@ GH_X, GH_W = np.polynomial.hermite_e.hermegauss(31)
 GH_W = GH_W / GH_W.sum()
 
 
+MARGINS = (1, 2, 3, 4, 6, 8)
+
+
+def sequential(S, people, margins=MARGINS, starts=8):
+    """Listen until confident. After each utterance, stop and name the best candidate if it
+    leads the runner-up by at least `margin` nats of total log-likelihood; otherwise keep
+    listening, for at most half of the test utterances, and then name the best candidate anyway.
+    Each person is tested from several starting points in their utterances.
+    Returns, per margin: mean utterances heard, accuracy, share never confident."""
+    A, N, U = S.shape
+    L = U // 2
+    utt, acc, und = {m: [] for m in margins}, {m: [] for m in margins}, {m: [] for m in margins}
+    for st in range(0, U, max(1, U // starts)):
+        C = np.cumsum(np.take(S, np.arange(st, st + L) % U, axis=2), -1)      # (A, N, L)
+        two = np.partition(C, 1, axis=1)
+        lead, best = two[:, 1] - two[:, 0], C.argmin(1)                       # (A, L)
+        for m in margins:
+            hit = lead >= m
+            stop = np.where(hit.any(1), hit.argmax(1), L - 1)
+            utt[m].append(stop + 1), acc[m].append(best[np.arange(A), stop] == people), und[m].append(~hit.any(1))
+    out = {}
+    for m in margins:
+        out[f"seq{m}_utt"] = float(np.mean(utt[m]))
+        out[f"seq{m}_acc"] = float(np.mean(acc[m]))
+        out[f"seq{m}_undecided"] = float(np.mean(und[m]))
+    return out
+
+
 def ident_stats(S, people, groups, Ks):
     """S: (A, N, U) summed NLL of eval person a's utterance u under candidate n's embedding."""
     A, N, U = S.shape
@@ -73,6 +101,7 @@ def ident_stats(S, people, groups, Ks):
         out[f"pred{K}"] = float((np.exp(logp) * GH_W).sum(1).mean())
     out["rho_imp"] = rho
     out["dprime"] = float(np.median(dp.min(1)))                        # nearest impostor, typical person
+    out.update(sequential(S, people))
     return out, mu
 
 
@@ -139,6 +168,9 @@ class Evaluator:
         for K in self.Ks:
             m[f"oracle{K}"] = self.oracle[f"id{K}"]
         m["oracle_dprime"] = self.oracle["dprime"]
+        for k, v in self.oracle.items():
+            if k.startswith("seq"):
+                m[f"oracle_{k}"] = v
         m["nll_true"] = self.nll_true
 
         # Structure: do embedding distances and circles reflect hidden styles and groups?
