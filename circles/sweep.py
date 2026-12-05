@@ -11,6 +11,9 @@ from run import run
 
 BASE = {"rounds": 200, "log_every": 200}
 
+S = {"emb_sites": "layers+gi+gh"}
+T = {"emb_lr": 0.01, "avg_every": 1}
+
 EXPERIMENTS = {
     "baseline": [{}],
     # H2 capacity
@@ -25,6 +28,19 @@ EXPERIMENTS = {
               + [{"anchor": v} for v in (0.0, 1.0, 20.0, 80.0)]
               + [{"good_seconds": v} for v in (15.0, 70.0, 120.0)]
               + [{"k_pull": 0.0}, {"k_push": 0.0}, {"k_push": 4.0}],
+    # H7 (added after round 1): reader drift. Weight learning rate x averaging interval, with a
+    # slow embedding; plus how much is mixed, and how much local training happens between averages.
+    "drift": [{"emb_lr": 0.01, "lr": l, "avg_every": a} for l in (3e-4, 1e-3, 3e-3) for a in (1, 2, 5, 10)]
+             + [{"emb_lr": 0.01, "avg_every": 2, "outer_mix": o} for o in (0.0, 1.0)]
+             + [{"emb_lr": 0.01, "avg_every": 2, "local_steps": s} for s in (1, 8)]
+             + [{"emb_lr": 0.01, "avg_every": 2, "x_matches": x} for x in (1, 4)],
+    # Combining the levers (predictions in PREDICTIONS.md were written first).
+    # S = bigger embedding, T = slow embedding + average every round, A = weak anchor + longer history.
+    "combo": [{"anchor": 1.0, "history_cap": 600},
+              {**S, **T}, {**S, "anchor": 1.0, "history_cap": 600}, {**T, "anchor": 1.0, "history_cap": 600},
+              {**S, **T, "anchor": 1.0, "history_cap": 600},
+              {**S, **T, "anchor": 1.0, "history_cap": 600, "lr": 1e-3},
+              {**S, **T, "anchor": 1.0, "history_cap": 600, "d": 96}],
     # H5 data
     "data": [{"history_cap": h, "emb_sites": s} for s in ("layers", "layers+gi+gh") for h in (75, 150, 600)],
 }

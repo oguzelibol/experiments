@@ -124,6 +124,7 @@ class Evaluator:
             m[f"eff_in_{name}"] = float(mu[self.same].mean() / self.mu_true[self.same].mean())
         for K in self.Ks:
             m[f"oracle{K}"] = self.oracle[f"id{K}"]
+        m["oracle_dprime"] = self.oracle["dprime"]
         m["nll_true"] = self.nll_true
 
         # Structure: do embedding distances and circles reflect hidden styles and groups?
