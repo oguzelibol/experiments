@@ -1,0 +1,1 @@
+{"emb_sites": "lora4", "avg_scope": "population", "emb_lr": 0.01, "avg_every": 1, "anchor": 20.0, "circle_threshold": 0.8, "history_cap": 600}

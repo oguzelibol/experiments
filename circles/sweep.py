@@ -14,7 +14,8 @@ BASE = {"rounds": 200, "log_every": 200}
 S = {"emb_sites": "layers+gi+gh"}
 T = {"emb_lr": 0.01, "avg_every": 1}
 
-TUNED_SET = {**S, **T, "anchor": 1.0, "history_cap": 600}
+TA = {**T, "anchor": 1.0, "history_cap": 600}
+TUNED_SET = {**S, **TA}
 
 EXPERIMENTS = {
     "baseline": [{}],
@@ -51,6 +52,18 @@ EXPERIMENTS = {
         {"k_push": 0.0}, {"social_lr": 0.4}, {"explore": 0.0}, {"explore": 0.5}, {"outer_mix": 1.0})],
     # Do the two main levers still work on a larger population (192 people, 16 groups)?
     "levers192": [{"n_people": 192, "n_groups": 16, **v} for v in (S, T)],
+    # P2 (PREDICTIONS.md): population-wide averaging, and a LoRA adapter as the person embedding.
+    "lora": [{**TUNED_SET, "avg_scope": "population"}]
+            + [{**TA, "emb_sites": f"lora{r}"} for r in (1, 2, 4, 8, 16)]
+            + [{**TA, "emb_sites": f"layers+gi+gh+lora{r}"} for r in (4, 8)]
+            + [{**TA, "emb_sites": f"lora{r}", "avg_scope": "population"} for r in (4, 8)]
+            + [{"emb_sites": "lora4"}],
+    # P3 (PREDICTIONS.md): how robust is the adapter embedding, and what limits it?
+    "lora_follow": [{**TA, "emb_sites": "lora4", "avg_every": a} for a in (10, 50)]
+                   + [{**TA, "emb_sites": "lora4", "averaging": False}]
+                   + [{**TA, "emb_sites": "lora4", "avg_scope": "population", "rounds": 400, "log_every": 400}]
+                   + [{**TA, "emb_sites": "lora4", "emb_lr": e} for e in (0.003, 0.03)]
+                   + [{**TA, "emb_sites": "lora4", "avg_scope": "population", "anchor": 20.0}],
     # H5 data
     "data": [{"history_cap": h, "emb_sites": s} for s in ("layers", "layers+gi+gh") for h in (75, 150, 600)],
 }

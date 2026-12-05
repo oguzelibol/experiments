@@ -19,7 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
-from model import init_params, nll, emb_size
+from model import init_params, nll, init_emb, parse_sites
 
 
 @dataclass
@@ -29,7 +29,7 @@ class Config:
     vocab: int = 32
     d: int = 48
     n_layers: int = 2
-    emb_sites: str = "layers"    # where the embedding multiplies: see model.emb_size
+    emb_sites: str = "layers"    # what the embedding is: multipliers, a LoRA adapter ("lora8"), or both; see model.emb_size
     rounds: int = 300
     history: int = 30            # previous chats each person starts with
     history_cap: int = 300       # most recent utterances kept per person
@@ -58,6 +58,7 @@ class Config:
     # --- circles and averaging ---
     averaging: bool = True
     avg_every: int = 10
+    avg_scope: str = "circles"      # "circles": hierarchical (inside circles, then across); "population": one mean for everyone
     circle_threshold: float = 0.6   # in units of the median embedding distance
     inner_mix: float = 1.0          # 1.0 = full average inside a circle
     outer_mix: float = 0.5          # everyone moves this far toward the cross-circle leader mean
@@ -106,6 +107,10 @@ def average_params(P, E, labels, cfg):
     """Hierarchical averaging, in place. Inside each circle the weights move toward the circle
     mean; then the circle leaders (member nearest the circle's centroid) average with each
     other and everyone moves toward that cross-circle mean. Embeddings are untouched."""
+    if cfg.avg_scope == "population":
+        for p in P.values():
+            p.copy_(p.mean(0, keepdim=True).expand_as(p))
+        return
     lab = torch.as_tensor(labels)
     C = int(lab.max()) + 1
     counts = torch.bincount(lab, minlength=C).float()
@@ -151,8 +156,8 @@ class CirclesNetwork:
         N = cfg.n_people
         self.rng = np.random.default_rng(cfg.seed + 1000)
         self.gen = torch.Generator().manual_seed(cfg.seed + 2000)
-        self.P = init_params(N, cfg.vocab, cfg.d, cfg.n_layers, cfg.seed)   # everyone's network
-        self.E = torch.ones(N, emb_size(cfg.d, cfg.n_layers, cfg.emb_sites))   # everyone's embedding
+        self.P = init_params(N, cfg.vocab, cfg.d, cfg.n_layers, cfg.seed, parse_sites(cfg.emb_sites)[1])  # everyone's network
+        self.E = init_emb(N, cfg.d, cfg.n_layers, cfg.emb_sites, cfg.vocab)   # everyone's embedding
         lrs = {k: cfg.lr for k in self.P}
         lrs["E"] = cfg.emb_lr
         self.opt = MaskedAdam({**self.P, "E": self.E}, lrs)
@@ -231,7 +236,7 @@ class CirclesNetwork:
             Pa = {k: v[idx].requires_grad_() for k, v in self.P.items()}
             Ea = self.E[idx].requires_grad_()
             # Self loss: the person's own embedding must make the network say what they say.
-            lm = nll(Pa, x, Ea[:, None].expand(-1, cfg.batch, -1)).mean(1)
+            lm = nll(Pa, x, Ea[:, None]).mean(1)
             anchor = ((Ea - target) ** 2).mean(1)
             loss = (lm + cfg.anchor * anchor).sum()
             names = list(Pa) + ["E"]

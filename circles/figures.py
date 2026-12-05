@@ -123,9 +123,83 @@ def fig_scale():
     fig.savefig("figures/scale.png")
 
 
+def fig_adapter():
+    """What the embedding is (multipliers or a LoRA adapter), and how often weights are averaged."""
+    k = lambda d: json.dumps(d, sort_keys=True)
+    TA = {"emb_lr": 0.01, "avg_every": 1, "anchor": 1.0, "history_cap": 600}
+    combo, lo, fo, dr = (by_setting(load(n)) for n in ("combo", "lora", "lora_follow", "drift"))
+    ceil = {r["n_utt"]: r for r in json.load(open("results/data_ceiling.json")) if r["prior"] == "group"}
+    items = [("144 multipliers", combo[k(TA)]), ("720 multipliers (tuned)", combo[k({**TA, "emb_sites": "layers+gi+gh"})])]
+    items += [(f"Adapter, rank {r} ({640 * r:,} values)", lo[k({**TA, "emb_sites": f"lora{r}"})]) for r in (1, 2, 4, 8, 16)]
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 3.6), gridspec_kw={"width_ratios": [1.25, 1]})
+    ax = axes[0]
+    names = [n for n, _ in items][::-1]
+    vals = [mean(rs, "id1_post") for _, rs in items][::-1]
+    ax.barh(names, vals, color=[ORANGE if n.startswith("Adapter") else BLUE for n in names], height=0.62)
+    for i, v in enumerate(vals):
+        ax.text(v - 0.008, i, f"{v:.2f}", va="center", ha="right", color="white", fontweight="bold")
+    oracle = mean(lo[k({**TA, "emb_sites": "lora4"})], "oracle1")
+    for x, label in ((ceil[600]["id1"], "best possible from\n600 utterances"), (oracle, "true styles")):
+        ax.axvline(x, color=MUTED, lw=1, ls="--")
+    ax.text(ceil[600]["id1"] - 0.006, len(vals) - 0.42, f"best from 600\nutterances {ceil[600]['id1']:.2f}", ha="right", va="bottom", color=MUTED, fontsize=8)
+    ax.text(oracle + 0.006, len(vals) - 0.42, f"true styles\n{oracle:.2f}", ha="left", va="bottom", color=MUTED, fontsize=8)
+    ax.set_xlim(0, 0.86), ax.set_ylim(-0.6, len(vals) + 0.5)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("Chance of finding the right person from 1 utterance (48 people)")
+    ax.set_title("An adapter as the embedding beats multipliers at every rank")
+    ax = axes[1]
+    mult = [(a, mean(dr[k({"avg_every": a, "emb_lr": 0.01, "lr": 0.003})], "id4_post")) for a in (1, 2, 5, 10)]
+    adap = [(1, mean(lo[k({**TA, "emb_sites": "lora4"})], "id4_post"))]
+    adap += [(a, mean(fo[k({**TA, "emb_sites": "lora4", "avg_every": a})], "id4_post")) for a in (10, 50)]
+    for pts, col, name in ((mult, BLUE, "144 multipliers"), (adap, ORANGE, "Adapter, rank 4")):
+        xs, ys = zip(*pts)
+        ax.plot(xs, ys, marker="o", ms=6, lw=2, color=col, markeredgecolor="white")
+        ax.text(xs[-1] * 1.12, ys[-1], name, color=INK, va="center", fontsize=9)
+    ax.set_xscale("log")
+    ax.set_xticks([1, 2, 5, 10, 50]), ax.set_xticklabels(["1", "2", "5", "10", "50"])
+    ax.minorticks_off()
+    ax.set_xlim(0.85, 200), ax.set_ylim(0.6, 1.0)
+    ax.set_xlabel("Rounds between averaging steps")
+    ax.set_ylabel("Accuracy, 4 utterances")
+    ax.set_title("The adapter tolerates rare averaging")
+    fig.savefig("figures/adapter.png")
+
+
+def fig_scale_adapter():
+    rows = load("scale")
+    preds = [json.loads(l) for l in open("results/scale_predictions.jsonl")]
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.6))
+    series = (("tuned", BLUE, "multipliers, circle averaging"), ("tuned_pop", AQUA, "multipliers, one shared network"),
+              ("lora4_pop", ORANGE, "adapter, one shared network"))
+    for ax, K in zip(axes, (1, 4)):
+        for cfg, col, name in series:
+            ns = sorted({r["n"] for r in rows if r["config"] == cfg})
+            ys = [mean([r for r in rows if r["config"] == cfg and r["n"] == n], f"id{K}_post") for n in ns]
+            ax.plot(ns, ys, marker="o", ms=6, lw=2, color=col, markeredgecolor="white", label=name)
+            pn = [p["n"] for p in preds if p["config"] == cfg]
+            ax.scatter(pn, [p[f"id{K}_post"] for p in preds if p["config"] == cfg], marker="x", s=42, color=col, linewidths=1.6, zorder=3)
+        ns = sorted({r["n"] for r in rows if r["config"] == "lora4_pop"})
+        ora = [mean([r for r in rows if r["n"] == n and r["config"] == "lora4_pop"], f"oracle{K}") for n in ns]
+        ax.plot(ns, ora, color=MUTED, lw=1, ls="--", label="ceiling (true styles)")
+        ax.scatter([], [], marker="x", s=42, color=MUTED, linewidths=1.6, label="predicted from half the size")
+        ax.set_xscale("log", base=2)
+        ax.set_xticks(ns), ax.set_xticklabels([str(n) for n in ns])
+        ax.set_xlabel("People")
+        ax.set_title(f"{K} utterance{'s' if K > 1 else ''}")
+        ax.set_ylim((0.4, 0.8) if K == 1 else (0.85, 1.005))
+    axes[0].set_ylabel("Chance of finding the right person")
+    axes[0].legend(frameon=False, fontsize=8, loc="lower left")
+    fig.suptitle("The adapter keeps its lead as the population grows", x=0.06, y=1.06, ha="left", fontweight="bold")
+    fig.savefig("figures/scale_adapter.png")
+
+
 if __name__ == "__main__":
     import os
     os.makedirs("figures", exist_ok=True)
     fig_law(), fig_levers(), fig_drift()
     if glob.glob("results/scale_predictions.jsonl"):
         fig_scale()
+    if glob.glob("results/lora_follow.jsonl"):
+        fig_adapter()
+    if any(json.loads(l)["config"] == "lora4_pop" for l in open("results/scale.jsonl")):
+        fig_scale_adapter()
