@@ -26,6 +26,7 @@ averages with the leaders of other circles.
 | `dashboard/` | `export.py` turns `runs/*.json` and `results/*.jsonl` into the tables the experiment dashboard reads; `index.html` is the dashboard page. |
 | `sweep.py`, `scale.py` | The experiments: one hyperparameter at a time, combinations, and growing the population. |
 | `HYPOTHESES.md`, `PREDICTIONS.md` | What was predicted, written before the runs. |
+| `grid.py`, `analyze_grid.py` | Population size x circle size x utterances heard, each cell predicted beforehand, and the listen-until-confident test. |
 | `data_ceiling.py` | How well any learner could identify people from the speech it has stored. |
 | `THEORY.md` | **Start here for results**: the theory of what makes a person identifiable from their embedding, the evidence, and the tuned settings (`tuned.json` for multipliers, `tuned_adapter.json` for the adapter with one shared network). |
 
@@ -71,6 +72,12 @@ agents' own speech matches their person more than half the time at every size.
 Circles themselves do not help tell people apart in this simulation: a three-level adapter
 (`circle_rank`: part personal, part shared by the circle, network shared by everyone) scores
 the same as an all-personal one. See "Round 4" in `THEORY.md`.
+
+How hard a person is to find depends on how many people share their circle and on how much is
+heard, not on the size of the population ("Round 5"): about 0.75, 0.65, 0.55 and 0.45 from one
+utterance in circles of 6, 12, 24 and 48, at every population from 96 to 768, and 99% or more
+from eight. Listening until the best candidate leads by a fixed margin reaches 99% after 2.4
+to 3.8 utterances on average.
 
 The first version of this prototype (one network object per person, results in the history of
 this folder) was replaced by a vectorised simulator that produces the same qualitative behaviour

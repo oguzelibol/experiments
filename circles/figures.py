@@ -193,6 +193,59 @@ def fig_scale_adapter():
     fig.savefig("figures/scale_adapter.png")
 
 
+def fig_grid():
+    """Population size x circle size x utterances (grid.py)."""
+    rows = load("grid")
+    preds = {(p["n"], p["size"]): p for p in map(json.loads, open("results/grid_predictions.jsonl"))}
+    base = [r for r in rows if r["setup"] == "4+0"]
+    sizes = sorted({r["size"] for r in base})
+    ns = sorted({r["n"] for r in base})
+    shades = dict(zip(ns, (0.35, 0.55, 0.78, 1.0)))
+    fig, axes = plt.subplots(1, 3, figsize=(15, 3.9))
+    ax = axes[0]
+    for n in ns:
+        ss = [s for s in sizes if any(r["n"] == n and r["size"] == s for r in base)]
+        ys = [mean([r for r in base if r["n"] == n and r["size"] == s], "id1_post") for s in ss]
+        ax.plot(ss, ys, marker="o", ms=6, lw=2, color=BLUE, alpha=shades[n], markeredgecolor="white", label=f"{n} people")
+        ax.scatter(ss, [preds[(n, s)]["id1_post"] for s in ss], marker="x", s=42, color=INK, linewidths=1.2, zorder=3,
+                   label="predicted beforehand" if n == ns[-1] else None)
+    ax.set_xscale("log", base=2)
+    ax.set_xticks(sizes), ax.set_xticklabels([str(s) for s in sizes])
+    ax.minorticks_off()
+    ax.set_ylim(0.3, 0.85)
+    ax.set_xlabel("People per circle")
+    ax.set_ylabel("Right person from 1 utterance")
+    ax.set_title("Circle size sets accuracy, population does not")
+    ax.legend(frameon=False, fontsize=8)
+    ax = axes[1]
+    Ks = (1, 2, 4, 8, 16)
+    for s, a in zip(sizes, (0.35, 0.55, 0.78, 1.0)):
+        rs = [r for r in base if r["size"] == s]
+        ys = [mean(rs, f"id{K}_post") for K in Ks]
+        ax.plot(Ks, ys, marker="o", ms=6, lw=2, color=BLUE, alpha=a, markeredgecolor="white")
+        ax.text(0.93, ys[0], f"circles of {s}", color=INK, va="center", ha="right", fontsize=8)
+    ax.axhline(0.99, color=MUTED, lw=1, ls="--")
+    ax.text(16, 0.975, "99%", color=MUTED, ha="right", va="top", fontsize=8)
+    ax.set_xscale("log", base=2)
+    ax.set_xticks(Ks), ax.set_xticklabels([str(K) for K in Ks])
+    ax.minorticks_off()
+    ax.set_xlim(0.45, 18), ax.set_ylim(0.3, 1.02)
+    ax.set_xlabel("Utterances heard")
+    ax.set_title("Eight utterances are enough everywhere")
+    ax = axes[2]
+    for K, col in ((4, BLUE), (1, ORANGE)):
+        for s, a in zip(sizes, (0.35, 0.55, 0.78, 1.0)):
+            rs = [r for r in base if r["size"] == s]
+            xs = [float(np.mean([r["curve"][i]["utt_seen"] for r in rs])) for i in range(4)]
+            ys = [float(np.mean([r["curve"][i][f"id{K}_post"] for r in rs])) for i in range(4)]
+            ax.plot(xs, ys, marker="o", ms=5, lw=2, color=col, alpha=a, markeredgecolor="white")
+        ax.text(xs[-1] + 15, ys[-1], f"{K} utterance{'s' if K > 1 else ''}\nheard", color=INK, va="center", fontsize=8)
+    ax.set_xlim(100, 1050), ax.set_ylim(0.3, 1.02)
+    ax.set_xlabel("Utterances each person has said so far (lighter lines: smaller circles, 6 to 48)")
+    ax.set_title("How much speech before a person can be found")
+    fig.savefig("figures/grid.png")
+
+
 if __name__ == "__main__":
     import os
     os.makedirs("figures", exist_ok=True)
@@ -203,3 +256,5 @@ if __name__ == "__main__":
         fig_adapter()
     if any(json.loads(l)["config"] == "lora4_pop" for l in open("results/scale.jsonl")):
         fig_scale_adapter()
+    if glob.glob("results/grid.jsonl"):
+        fig_grid()
