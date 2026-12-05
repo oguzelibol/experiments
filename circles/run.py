@@ -9,6 +9,8 @@ import json
 import time
 from dataclasses import replace, asdict, fields
 
+import torch
+
 from personas import Population
 from network import Config, CirclesNetwork
 from evaluate import Evaluator
@@ -20,21 +22,36 @@ VARIANTS = {
     "contrastive": {"social_loss": "contrastive"},
 }
 
+
+def make_config(overrides):
+    types = {f.name: f.type for f in fields(Config)}
+    out = {}
+    for k, v in overrides.items():
+        if isinstance(v, str):
+            v = v.lower() == "true" if types[k] is bool else types[k](v)
+        out[k] = v
+    return replace(Config(), **out)
+
+
+def run(overrides, verbose=False, threads=1):
+    torch.set_num_threads(threads)
+    cfg = make_config(overrides)
+    pop = Population(cfg.n_people, cfg.n_groups, cfg.vocab, seed=cfg.seed)
+    t = time.time()
+    logs = CirclesNetwork(pop, cfg).run(Evaluator(pop), verbose=verbose)
+    return {"config": asdict(cfg), "overrides": overrides, "logs": logs, "seconds": time.time() - t}
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", choices=VARIANTS, default="full")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE")
+    ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--out", default="results.json")
     args = ap.parse_args()
-    types = {f.name: f.type for f in fields(Config)}
     over = dict(VARIANTS[args.variant])
-    for kv in args.set:
-        k, v = kv.split("=")
-        over[k] = v.lower() == "true" if types[k] is bool else types[k](v)
-    cfg = replace(Config(), **over)
-    pop = Population(cfg.n_people, cfg.n_groups, cfg.vocab, seed=cfg.seed)
-    t = time.time()
-    logs = CirclesNetwork(pop, cfg).run(Evaluator(pop))
-    print(f"({time.time() - t:.0f}s)")
+    over.update(kv.split("=") for kv in args.set)
+    res = run(over, verbose=True, threads=args.threads)
+    print(f"({res['seconds']:.0f}s)")
     with open(args.out, "w") as f:
-        json.dump({"variant": args.variant, "config": asdict(cfg), "logs": logs}, f, indent=1)
+        json.dump(res, f, indent=1)

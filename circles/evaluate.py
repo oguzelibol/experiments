@@ -1,9 +1,29 @@
-"""Metrics for the circles hypothesis."""
-import random
+"""Metrics: can we find the right person from the embeddings, and why (or why not)?
+
+Identification test. Take K unseen utterances from person p. Score them with a "reader"
+network under every candidate embedding. p is identified if their own embedding gives the
+best score. Two readers are used:
+
+  post  the circle-averaged network (as it stands right after an averaging step). Everyone in a
+        circle then shares the same weights, so the embedding is the only thing that tells
+        circle members apart. This is the headline number.
+  pre   the person's own private network just before averaging. If identity has leaked into
+        the private weights, the embedding matters less and this number drops.
+
+The same scores give the quantities the theory is built on: for a person p and an impostor q,
+the per-utterance log-likelihood ratio has mean mu and standard deviation sigma, and
+d' = mu / sigma is how separable q is from p on one utterance.
+"""
 import numpy as np
 import torch
 
-from model import pad
+from model import nll, generate
+from network import pairwise_dist, form_circles, average_params
+
+
+def ndtr(x):
+    """Standard normal CDF."""
+    return torch.special.ndtr(torch.as_tensor(x, dtype=torch.float64)).numpy()
 
 
 def _rank(x):
@@ -16,59 +36,121 @@ def spearman(a, b):
     return float(np.corrcoef(_rank(a), _rank(b))[0, 1])
 
 
+GH_X, GH_W = np.polynomial.hermite_e.hermegauss(31)
+GH_W = GH_W / GH_W.sum()
+
+
+def ident_stats(S, people, groups, Ks):
+    """S: (A, N, U) summed NLL of eval person a's utterance u under candidate n's embedding."""
+    A, N, U = S.shape
+    out = {}
+    own = S[np.arange(A), people]                                       # (A, U)
+    inside = groups[None, :] == groups[people][:, None]                 # same hidden group
+    inside[np.arange(A), people] = False
+    outside = groups[None, :] != groups[people][:, None]
+    for K in Ks:
+        G = U // K
+        SK = S[:, :, :G * K].reshape(A, N, G, K).sum(-1)
+        ownK = own[:, :G * K].reshape(A, G, K).sum(-1)
+        best = SK.argmin(1)                                           # (A, G)
+        out[f"id{K}"] = float((best == people[:, None]).mean())
+        out[f"gid{K}"] = float((groups[best] == groups[people][:, None]).mean())
+        # Beat every impostor from your own group / from every other group.
+        out[f"win_in{K}"] = float((np.where(inside[:, :, None], SK, np.inf).min(1) > ownK).mean())
+        out[f"win_out{K}"] = float((np.where(outside[:, :, None], SK, np.inf).min(1) > ownK).mean())
+    llr = S - own[:, None, :]                                           # > 0 means impostor is worse
+    mu, sd = llr.mean(-1), llr.std(-1) + 1e-9
+    dp = mu / sd
+    dp[np.arange(A), people] = np.inf
+    # Theory: predicted accuracy from the d' of every impostor. Impostor scores share the true
+    # person's own score, so they are correlated (rho); integrate over that shared part.
+    near = np.argsort(dp, 1)[:, :8]
+    rho = np.mean([np.corrcoef(llr[a, near[a]])[np.triu_indices(8, 1)].mean() for a in range(A)])
+    rho = float(np.clip(rho, 0.0, 0.95))
+    for K in Ks:
+        z = (np.sqrt(K) * dp[:, :, None] + np.sqrt(rho) * GH_X) / np.sqrt(1 - rho)   # (A, N, nodes)
+        logp = np.log(ndtr(z) + 1e-300).sum(1)                                    # (A, nodes)
+        out[f"pred{K}"] = float((np.exp(logp) * GH_W).sum(1).mean())
+    out["rho_imp"] = rho
+    out["dprime"] = float(np.median(dp.min(1)))                        # nearest impostor, typical person
+    return out, mu
+
+
 class Evaluator:
-    def __init__(self, pop, n_heldout=12, n_gen=6, seed=123):
-        self.pop = pop
-        state = pop.rng.bit_generator.state
-        pop.rng = np.random.default_rng(seed)
-        self.heldout = [[pop.utterance(i) for _ in range(n_heldout)] for i in range(pop.n)]
-        pop.rng = np.random.default_rng()
-        pop.rng.bit_generator.state = state
-        self.n_gen = n_gen
+    def __init__(self, pop, n_eval=48, n_utt=24, Ks=(1, 4, 12), n_gen=6, seed=123):
+        self.pop, self.Ks, self.n_gen = pop, Ks, n_gen
+        rng = np.random.default_rng(seed)
+        self.people = np.sort(rng.choice(pop.n, min(n_eval, pop.n), replace=False))
+        A, self.U = len(self.people), n_utt
+        toks, _ = pop.utterances(np.repeat(self.people, n_utt), rng=rng)
+        self.x = torch.as_tensor(toks).view(A, n_utt, pop.T)
+        self.ntok = float((toks[:, 1:] >= 0).sum() / len(toks))
+        S_true = -pop.loglik_all(toks).reshape(pop.n, A, n_utt).transpose(1, 0, 2)   # (A, N, U)
+        self.oracle, self.mu_true = ident_stats(S_true, self.people, pop.groups, Ks)
+        self.nll_true = float(S_true[np.arange(A), self.people].mean() / (self.ntok - 1))
+        same = pop.groups[self.people][:, None] == pop.groups[None, :]
+        same[np.arange(A), self.people] = False
+        self.same = same                                                # within-group impostors
+
+    @torch.no_grad()
+    def scores(self, P, E):
+        """(A, N, U) summed NLL using reader a's weights and every candidate embedding."""
+        A, N, U, T = len(self.people), E.shape[0], self.U, self.x.shape[-1]
+        gains = E.repeat_interleave(U, 0)[None]                         # (1, N*U, n_emb)
+        out = np.zeros((A, N, U), dtype=np.float32)
+        chunk = max(1, int(4e6 // (N * U * T)))
+        for s in range(0, A, chunk):
+            ids = torch.as_tensor(self.people[s:s + chunk])
+            Pa = {k: v[ids] for k, v in P.items()}
+            x = self.x[s:s + chunk].repeat(1, N, 1)                     # (a, N*U, T)
+            out[s:s + chunk] = nll(Pa, x, gains.expand(len(ids), -1, -1), per_token=False).view(len(ids), N, U).numpy()
+        return out
 
     @torch.no_grad()
     def __call__(self, net):
-        pop, n = self.pop, self.pop.n
-        E = torch.stack([a.emb.detach() for a in net.agents])          # (n, L+1, d)
-        # Identification: person p's held-out text, scored by agent p's network with every embedding.
-        nll = np.zeros((n, n))
-        for p in range(n):
-            x = pad(self.heldout[p])
-            k = x.size(0)
-            xs = x.repeat(n, 1)
-            gains = E.repeat_interleave(k, 0)
-            nll[p] = net.agents[p].model.nll(xs, gains, reduce=False).view(n, k).mean(1).numpy()
-        best = nll.argmin(1)
-        ident = float((best == np.arange(n)).mean())
-        group_ident = float((pop.groups[best] == pop.groups).mean())
-        own = float(np.diag(nll).mean())
-        other = float(nll[~np.eye(n, dtype=bool)].mean())
-        true_nll = float(np.mean([-pop.loglik(p, u) / (len(u) - 2)
-                                  for p in range(n) for u in self.heldout[p]]))
+        pop, people, A = self.pop, self.people, len(self.people)
+        m = {}
+        # Readers: private networks as they are (pre), and after an averaging step (post).
+        labels = form_circles(net.E, net.cfg.circle_threshold)
+        P_post = {k: v.clone() for k, v in net.P.items()}
+        average_params(P_post, net.E, labels, net.cfg)
+        for name, P in (("post", P_post), ("pre", net.P)):
+            S = self.scores(P, net.E)
+            st, mu = ident_stats(S, people, pop.groups, self.Ks)
+            for k, v in st.items():
+                m[f"{k}_{name}"] = v
+            m[f"nll_{name}"] = float(S[np.arange(A), people].mean() / self.ntok)
+            # Efficiency: share of the true separability between two people that the model captures.
+            m[f"eff_in_{name}"] = float(mu[self.same].mean() / self.mu_true[self.same].mean())
+        for K in self.Ks:
+            m[f"oracle{K}"] = self.oracle[f"id{K}"]
+        m["nll_true"] = self.nll_true
 
         # Structure: do embedding distances and circles reflect hidden styles and groups?
-        D = net.distances().numpy()
+        D = pairwise_dist(net.E).numpy()
+        n = pop.n
         iu = np.triu_indices(n, 1)
-        rho = spearman(D[iu], pop.D[iu])
+        if len(iu[0]) > 20000:
+            pick = np.random.default_rng(0).choice(len(iu[0]), 20000, replace=False)
+            iu = (iu[0][pick], iu[1][pick])
         same = (pop.groups[:, None] == pop.groups[None, :])[iu]
-        d_in, d_out = float(D[iu][same].mean()), float(D[iu][~same].mean())
-        purity = sum(np.bincount(pop.groups[c]).max() for c in net.circles) / n
+        m["rho"] = spearman(D[iu], pop.D[iu])
+        m["d_in"], m["d_out"] = float(D[iu][same].mean()), float(D[iu][~same].mean())
+        m["d_nn"] = float(np.sort(D + np.eye(n) * 1e9, 1)[:, 0].mean())    # nearest-neighbour distance
+        m["circles"] = int(labels.max() + 1)
+        m["purity"] = float(sum(np.bincount(pop.groups[labels == c]).max() for c in range(labels.max() + 1)) / n)
 
-        # AI-to-AI fidelity: when people are offline, their agents talk. What fraction of an
-        # agent's generated utterances is most likely, among all real people, to be its own person's?
-        hits = ghits = 0
-        for p in range(n):
-            gens = net.agents[p].model.generate(net.agents[p].emb.detach(), n=self.n_gen)
-            for g in gens:
-                if len(g) < 3:
-                    continue
-                ll = [pop.loglik(q, g) for q in range(n)]
-                hits += int(np.argmax(ll) == p)
-                ghits += int(pop.groups[int(np.argmax(ll))] == pop.groups[p])
-        fidelity = hits / (n * self.n_gen)
-        group_fidelity = ghits / (n * self.n_gen)
+        # AI-to-AI fidelity: when people are offline their agents talk. Is an agent's own speech
+        # most typical of its own person (or at least its group) among all real people?
+        ids = torch.as_tensor(people)
+        gens = generate({k: v[ids] for k, v in P_post.items()}, net.E[ids], self.n_gen).numpy()
+        gens = gens.reshape(A * self.n_gen, -1)
+        best = pop.loglik_all(gens).argmax(0).reshape(A, self.n_gen)
+        m["ai_person"] = float((best == people[:, None]).mean())
+        m["ai_group"] = float((pop.groups[best] == pop.groups[people][:, None]).mean())
 
-        lens = [t for _, _, t in net.conv_lengths[-500:]]
-        return {"ident": ident, "group_ident": group_ident, "nll_own": own, "nll_other": other,
-                "nll_true": true_nll, "rho": rho, "d_in": d_in, "d_out": d_out, "circles": len(net.circles), "purity": float(purity),
-                "ai_fidelity": fidelity, "ai_group_fidelity": group_fidelity, "conv_sec": float(np.mean(lens)) if lens else 0.0}
+        if net.recent:
+            sec, same_g = zip(*net.recent)
+            m["conv_sec"] = float(np.mean(sec))
+            m["match_in_group"] = float(np.mean(same_g))
+        return m
