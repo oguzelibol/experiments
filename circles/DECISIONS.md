@@ -70,7 +70,7 @@ Who: **Oguz** decided; **Claude** proposed or decided within what Oguz asked, op
   is logged (with consent) and becomes training data. Whether circles help no longer matters
   on its own; matching quality does.
 - **Staging (Oguz).** Text is the main track; audio first, then image and video, run in
-  parallel. The audio prototype is in `audio/` in this repository until it moves.
+  parallel. The audio prototype has moved to a private repository; `audio/SOTA.md` keeps the model survey.
 - **Where the code lives (Oguz).** The platform gets its own private repository with a very
   modular codebase; this repository keeps the research and this history. The platform's own
   roadmap and decision log live there (`docs/ROADMAP.md`, `docs/DECISIONS.md`).
