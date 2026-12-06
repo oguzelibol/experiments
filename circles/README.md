@@ -28,6 +28,7 @@ averages with the leaders of other circles.
 | `HYPOTHESES.md`, `PREDICTIONS.md` | What was predicted, written before the runs. |
 | `grid.py`, `analyze_grid.py` | Population size x circle size x utterances heard, each cell predicted beforehand, and the listen-until-confident test. |
 | `data_ceiling.py` | How well any learner could identify people from the speech it has stored. |
+| `DECISIONS.md` | **History**: what was decided, when, by whom and why, with links to the rounds and PRs. |
 | `THEORY.md` | **Start here for results**: the theory of what makes a person identifiable from their embedding, the evidence, and the tuned settings (`tuned.json` for multipliers, `tuned_adapter.json` for the adapter with one shared network). |
 
 ## The push/pull loss
