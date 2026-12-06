@@ -11,13 +11,13 @@ Rules:
 from .base import SCHEMA_VERSION, new_id, now, to_dict, from_dict
 from .person import Participant, ParticipantKind, PersonEmbedding, IntentVector
 from .events import Event, EventKind, Modality
-from .session import Session, MatchDecision, CandidateScore
+from .session import Session, MatchDecision, CandidateScore, Consent
 from .signals import SatisfactionSignal, SignalSource
 
 __all__ = [
     "SCHEMA_VERSION", "new_id", "now", "to_dict", "from_dict",
     "Participant", "ParticipantKind", "PersonEmbedding", "IntentVector",
     "Event", "EventKind", "Modality",
-    "Session", "MatchDecision", "CandidateScore",
+    "Session", "MatchDecision", "CandidateScore", "Consent",
     "SatisfactionSignal", "SignalSource",
 ]

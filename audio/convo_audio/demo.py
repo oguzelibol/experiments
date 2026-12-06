@@ -15,15 +15,16 @@ from pathlib import Path
 import numpy as np
 
 from . import FRAME_SAMPLES  # noqa: F401  (sets up the contracts path)
-from circles.contracts import (Participant, ParticipantKind, Session, Modality, to_dict)  # noqa: E402
-from circles.interactions import JsonlInteractionLogger, read_sessions  # noqa: E402
+from circles.contracts import (Consent, Participant, ParticipantKind, Session, Modality,  # noqa: E402
+                               to_dict)
+from circles.interactions import JsonlInteractionLogger, LocalBlobStore, read_sessions  # noqa: E402
 
 from .adapters import AdapterRegistry, finetune_config  # noqa: E402
 from .backends import MockBackend, Voice  # noqa: E402
 from .dataset import export_moshi_finetune  # noqa: E402
 from .engine import AudioEngine  # noqa: E402
 from .intent import HashingEncoder, IntentTracker  # noqa: E402
-from .recorder import AudioSessionRecorder, BlobStore  # noqa: E402
+from .recorder import AudioSessionRecorder  # noqa: E402
 from .signals import implicit_signals  # noqa: E402
 
 HUMAN_LINES = ["i want to talk about hiking in the alps this summer",
@@ -71,9 +72,9 @@ def run(root: Path, seconds: float = 40.0) -> dict:
     human = Participant("person_alice", ParticipantKind.HUMAN, "Alice")
     agent = Participant("agent_guide", ParticipantKind.AGENT, "Guide", character_id="mountain_guide")
     session = Session([human, agent], modality=Modality.AUDIO,
-                      meta={"consent": {"person_alice": {"recording": True, "training": True}}})
+                      consent={"person_alice": Consent(recording=True, training=True)})
     logger = JsonlInteractionLogger(root / "logs")
-    recorder = AudioSessionRecorder(logger, BlobStore(root / "blobs"), session,
+    recorder = AudioSessionRecorder(logger, LocalBlobStore(root / "blobs"), session,
                                     {"person_alice": 1, "agent_guide": 0})
     recorder.start()
     engine = AudioEngine(MockBackend(), recorder)

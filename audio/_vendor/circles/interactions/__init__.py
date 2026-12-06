@@ -12,6 +12,7 @@ Media (audio/video) never goes inline: it is written to the blob store and refer
 ``blob_uri`` in the event payload.
 """
 
+from .blobs import BlobStore, LocalBlobStore
 from .logger import InteractionLogger, JsonlInteractionLogger, SessionRecord, read_sessions
 
-__all__ = ["InteractionLogger", "JsonlInteractionLogger", "SessionRecord", "read_sessions"]
+__all__ = ["BlobStore", "LocalBlobStore", "InteractionLogger", "JsonlInteractionLogger", "SessionRecord", "read_sessions"]

@@ -68,7 +68,7 @@ def test_export_requires_consent(tmp_path):
     f = next((root / "logs").glob("*/*.jsonl"))
     lines = f.read_text().splitlines()
     first = json.loads(lines[0])
-    first["data"]["meta"]["consent"] = {}
+    first["data"]["consent"] = {}
     f.write_text("\n".join([json.dumps(first)] + lines[1:]) + "\n")
     from audio.convo_audio.dataset import export_moshi_finetune
     counts = export_moshi_finetune(root / "logs", root / "blobs", root / "train2")

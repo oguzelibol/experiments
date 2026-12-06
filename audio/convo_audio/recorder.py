@@ -13,26 +13,11 @@ from pathlib import Path
 
 import numpy as np
 from circles.contracts import Event, EventKind, Modality, Session
-from circles.interactions import InteractionLogger
+from circles.interactions import BlobStore, InteractionLogger, LocalBlobStore  # noqa: F401
 
-from .audio import FRAME_SAMPLES, SAMPLE_RATE, rms, write_wav
+from .audio import FRAME_SAMPLES, SAMPLE_RATE, rms, wav_bytes
 
 FRAME_S = FRAME_SAMPLES / SAMPLE_RATE
-
-
-class BlobStore:
-    """Local-disk blob store. ``blob://<key>`` URIs; swap for S3/GCS with the same two methods."""
-
-    def __init__(self, root: str | Path):
-        self.root = Path(root)
-
-    def put_wav(self, key: str, audio: np.ndarray, sr: int = SAMPLE_RATE) -> str:
-        write_wav(self.root / key, audio, sr)
-        return f"blob://{key}"
-
-    def path(self, uri: str) -> Path:
-        assert uri.startswith("blob://"), uri
-        return self.root / uri[len("blob://"):]
 
 
 @dataclass
@@ -97,7 +82,7 @@ class AudioSessionRecorder:
             return
         audio = np.concatenate(c.chunk)
         key = f"{self.session.session_id}/ch{c.index}_{c.chunk_start:07d}.wav"
-        uri = self.blobs.put_wav(key, audio)
+        uri = self.blobs.put(key, wav_bytes(audio))
         self._event(EventKind.MEDIA_CHUNK, c.person_id, {
             "blob_uri": uri, "offset_s": c.chunk_start * FRAME_S,
             "duration_s": len(audio) / SAMPLE_RATE, "codec": "pcm_s16le_24k", "channel": c.index})
@@ -111,7 +96,7 @@ class AudioSessionRecorder:
             key = f"{self.session.session_id}/utt_ch{c.index}_{c.seg_start:07d}.wav"
             text = "".join(c.seg_text).strip() or None
             self._event(EventKind.UTTERANCE, c.person_id, {
-                "text": text, "blob_uri": self.blobs.put_wav(key, audio),
+                "text": text, "blob_uri": self.blobs.put(key, wav_bytes(audio)),
                 "start_s": c.seg_start * FRAME_S, "end_s": (c.seg_start + n_speech) * FRAME_S,
                 "channel": c.index})
         c.seg, c.seg_start, c.seg_text, c.quiet = [], None, [], 0

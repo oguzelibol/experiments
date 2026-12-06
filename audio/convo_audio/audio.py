@@ -4,6 +4,7 @@ a frame is the raw bytes of that float32 array."""
 
 from __future__ import annotations
 
+import io
 import wave
 from pathlib import Path
 
@@ -30,23 +31,30 @@ def resample(x: np.ndarray, sr_in: int, sr_out: int) -> np.ndarray:
     return np.interp(t_out, np.arange(len(x)), x).astype(np.float32)
 
 
-def write_wav(path: str | Path, audio: np.ndarray, sr: int = SAMPLE_RATE) -> None:
-    """Write mono (n,) or multi-channel (n, c) float audio as 16-bit PCM."""
+def wav_bytes(audio: np.ndarray, sr: int = SAMPLE_RATE) -> bytes:
+    """Mono (n,) or multi-channel (n, c) float audio as 16-bit PCM wav bytes."""
     a = np.asarray(audio, dtype=np.float32)
     if a.ndim == 1:
         a = a[:, None]
     pcm = (np.clip(a, -1, 1) * 32767).astype("<i2")
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(path), "wb") as w:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
         w.setnchannels(a.shape[1])
         w.setsampwidth(2)
         w.setframerate(sr)
         w.writeframes(pcm.tobytes())
+    return buf.getvalue()
 
 
-def read_wav(path: str | Path) -> tuple[np.ndarray, int]:
-    """Returns (audio (n, c) float32, sample_rate)."""
-    with wave.open(str(path), "rb") as w:
+def write_wav(path: str | Path, audio: np.ndarray, sr: int = SAMPLE_RATE) -> None:
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_bytes(wav_bytes(audio, sr))
+
+
+def read_wav(src: str | Path | bytes) -> tuple[np.ndarray, int]:
+    """Path or wav bytes -> (audio (n, c) float32, sample_rate)."""
+    f = io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else str(src)
+    with wave.open(f, "rb") as w:
         c, sr, n = w.getnchannels(), w.getframerate(), w.getnframes()
         pcm = np.frombuffer(w.readframes(n), dtype="<i2")
     return (pcm.reshape(-1, c).astype(np.float32) / 32767), sr

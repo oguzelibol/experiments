@@ -8,7 +8,7 @@ and a manifest .jsonl of ``{"path", "duration"}``.
 Every session is exported once per participant (channel swap), so one conversation trains
 both sides (hypothesis H-A4). Output is grouped per person: ``out/<person_id>/manifest.jsonl``
 feeds that person's adapter; concatenating all manifests feeds the shared/character model.
-Humans are exported only with ``session.meta["consent"][person_id]["training"] == True``.
+Humans are exported only with ``session.consent[person_id].training``.
 AI agents are always exported (they are our characters).
 
 Word timings: utterance text is spread evenly over the utterance span. That is coarse; when
@@ -25,17 +25,18 @@ from circles.contracts import EventKind, Modality, ParticipantKind
 from circles.interactions import SessionRecord, read_sessions
 
 from .audio import SAMPLE_RATE, read_wav, resample, write_wav
-from .recorder import BlobStore
+from circles.interactions import LocalBlobStore
 
 
 def consented(rec: SessionRecord, person_id: str) -> bool:
     p = next(p for p in rec.session.participants if p.person_id == person_id)
     if p.kind == ParticipantKind.AGENT:
         return True
-    return bool(rec.session.meta.get("consent", {}).get(person_id, {}).get("training", False))
+    c = rec.session.consent.get(person_id)
+    return bool(c and c.training)
 
 
-def channel_audio(rec: SessionRecord, blobs: BlobStore, channel: int,
+def channel_audio(rec: SessionRecord, blobs, channel: int,
                   sr: int = SAMPLE_RATE) -> np.ndarray:
     chunks = [e for e in rec.events if e.kind == EventKind.MEDIA_CHUNK
               and e.payload["channel"] == channel]
@@ -44,7 +45,7 @@ def channel_audio(rec: SessionRecord, blobs: BlobStore, channel: int,
     end = max(c.payload["offset_s"] + c.payload["duration_s"] for c in chunks)
     out = np.zeros(int(round(end * sr)), np.float32)
     for c in chunks:
-        a, a_sr = read_wav(blobs.path(c.payload["blob_uri"]))
+        a, a_sr = read_wav(blobs.get(c.payload["blob_uri"]))
         a = resample(a[:, 0], a_sr, sr)
         i = int(round(c.payload["offset_s"] * sr))
         out[i:i + len(a)] = a[: len(out) - i]
@@ -68,7 +69,7 @@ def word_alignments(rec: SessionRecord, main_id: str) -> list:
 def export_moshi_finetune(log_root: str | Path, blob_root: str | Path, out_dir: str | Path,
                           sr: int = SAMPLE_RATE) -> dict[str, int]:
     """Returns {person_id: number of items exported}."""
-    blobs, out_dir = BlobStore(blob_root), Path(out_dir)
+    blobs, out_dir = LocalBlobStore(blob_root), Path(out_dir)
     counts: dict[str, int] = {}
     for rec in read_sessions(log_root):
         if rec.session.modality != Modality.AUDIO:

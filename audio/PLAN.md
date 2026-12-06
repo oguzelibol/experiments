@@ -43,7 +43,7 @@ Every session writes `session_dir/{audio.wav, events.jsonl, meta.json}`. `audio.
 participant B**. `dataset.export_moshi_finetune` writes one training item per (session,
 participant) with that participant on the left channel, which is what moshi-finetune trains the
 model to produce. Items are grouped per person so each person's adapter trains on their own side.
-Only sessions with `consent.training == true` for that participant are exported.
+Only participants with `Session.consent[person_id].training` are exported (AI agents always).
 
 ## Consent and safety (applies from A1)
 

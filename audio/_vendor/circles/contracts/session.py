@@ -31,6 +31,12 @@ class MatchDecision:
 
 
 @dataclass
+class Consent:
+    recording: bool = False  # may we keep the raw media (audio/video)?
+    training: bool = False   # may we train models on this person's data?
+
+
+@dataclass
 class Session:
     participants: list[Participant]
     modality: Modality = Modality.TEXT
@@ -39,6 +45,8 @@ class Session:
     started_at: float = field(default_factory=now)
     ended_at: float | None = None
     schema_version: int = SCHEMA_VERSION
+    # person_id -> Consent. Exporters must skip a human without training consent.
+    consent: dict[str, Consent] = field(default_factory=dict)
     meta: dict[str, Any] = field(default_factory=dict)
 
     def other(self, person_id: str) -> Participant | None:

@@ -20,7 +20,7 @@ Newest last. Each entry: date, decision, who decided, why.
    excluded from the public product. Reason: only the Moshi family has released LoRA training
    code today, and PersonaPlex adds voice and role prompts for multiple characters.
 6. **2026-12-06, Claude:** log format = stereo wav (one channel per participant) + events.jsonl
-   + meta.json with consent flags. Reason: it exports directly to moshi-finetune's format and
+   + consent flags (`Session.consent`). Reason: it exports directly to moshi-finetune's format and
    one conversation trains both participants (channel swap).
 7. **2026-12-06, Claude:** short-term intent = exponentially decayed mean of recent utterance
    embeddings, encoder pluggable (text encoder on the model's own transcript first). Reason:
