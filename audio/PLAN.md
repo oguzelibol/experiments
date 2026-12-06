@@ -38,11 +38,13 @@ A3.
 
 ## How the logs feed training
 
-Every session writes `session_dir/{audio.wav, events.jsonl, meta.json}`. `audio.wav` is stereo,
-48 kHz-agnostic (resampled at export to 24 kHz), **channel 0 = participant A, channel 1 =
-participant B**. `dataset.export_moshi_finetune` writes one training item per (session,
-participant) with that participant on the left channel, which is what moshi-finetune trains the
-model to produce. Items are grouped per person so each person's adapter trains on their own side.
+Every session goes into the platform's shared JSONL log (one file per session). Audio is not
+inline: each channel is written to the blob store as wav chunks (`media_chunk` events, with
+`channel` and `offset_s`) and each speech segment as an `utterance` event (`start_s`, `end_s`,
+transcript when known). `dataset.export_moshi_finetune` rebuilds both channels and writes one
+stereo training item per (session, participant) with that participant on the left channel,
+which is what moshi-finetune trains the model to produce. Items are grouped per person so each
+person's adapter trains on their own side.
 Only participants with `Session.consent[person_id].training` are exported (AI agents always).
 
 ## Consent and safety (applies from A1)

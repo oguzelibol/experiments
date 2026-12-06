@@ -39,7 +39,7 @@ Files here:
    |  SpeechBackend  (mock | moshi/personaplex | later: haru, ...)  full-duplex frames  |
    |  AdapterRegistry  per-person LoRA, versioned          -> long-term embedding      |
    |  IntentTracker    EMA of recent utterance embeddings  -> short-term embedding     |
-   |  InteractionLogger stereo wav + events.jsonl + meta.json for every session        |
+   |  recorder         shared JSONL log; audio as blob:// wav chunks + utterances       |
    |  signals          duration, balance, overlap, backchannels, ratings, rematch      |
    |  dataset          logs -> moshi-finetune manifests, both channels, per person     |
    +----------------------------------------------------------------------------------+
